@@ -1,0 +1,34 @@
+# Copy this file and map YOUR HDF5 fields explicitly; paths are relative to this YAML.
+files: /path/to/recordings/*.h5
+episode_group: /                  # or data/demo_* for multi-episode HDF5
+cameras:                         # exactly two streams, shared by every stage
+  side: observation/images/side
+  wrist: observation/images/wrist
+color_order: rgb
+flip_vertical: false
+action_key: action
+action_representation: joint_position  # or ee_pose_delta; no implicit unit conversion
+action_clip: null                # e.g. [-1, 1] ONLY for normalized OSC delta commands
+horizon: 9
+split_seed: 61
+validation_ratio: 0.1            # 50 episodes -> 45 / 5; split by whole episodes
+# validation_episodes: [1, 4]    # optional explicit indices in ready.json episode manifest
+wrench:
+  version: 1
+  source_key: observation/wrench # select RAW six-axis wrench, not already filtered
+  columns: [0, 1, 2, 3, 4, 5]   # Fx,Fy,Fz,Tx,Ty,Tz; not seven joint torques
+  scale: [1, 1, 1, 1, 1, 1]     # convert to N,N,N,Nm,Nm,Nm
+  bias: [0, 0, 0, 0, 0, 0]      # subtract physical-unit sensor bias
+  history_steps: 20
+  timestamp_key: timestamp_ns
+  timestamp_unit: ns
+  filter:
+    enabled: true
+    cutoff_hz: 8.0
+    sample_hz: 20.0             # recorded CONTROL/observation rate; verify on the robot
+    time_mode: timestamps       # exact source dt; fixed_rate explicitly uses 1/sample_hz
+  contact:
+    contact_threshold: 8.0      # force L2 in N; check against the actual sensor/task
+    free_threshold: 8.0
+    enter_frames: 5
+    exit_frames: 5

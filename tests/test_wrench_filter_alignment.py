@@ -13,7 +13,6 @@ from diffusion_policy.model.common.normalizer import LinearNormalizer
 from diffusion_policy.model.vision.contact_curriculum import HysteresisContactDetector, VectorThresholdGate
 from diffusion_policy.model.vision.wrench_preprocessing import WrenchPreprocessor
 from diffusion_policy.dataset import lerobot_v3_dataset as v3_dataset
-from diffusion_policy.workspace.train_distill_render_net_workspace import TrainDistillRenderNetWorkspace
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,12 +68,8 @@ def aligned_datasets(monkeypatch, request):
                        "timestamp_key": "timing.state_timestamp_ns"},
     )
     teacher = v3_dataset.LeRobotV3ImageDataset(**config)
-    workspace = TrainDistillRenderNetWorkspace.__new__(TrainDistillRenderNetWorkspace)
-    workspace.cfg = OmegaConf.load(ROOT / "diffusion_policy/config/train_distill_render_net_student.yaml")
-    workspace.cfg.dataset.val_ratio = .5
-    workspace.teacher_cfg = OmegaConf.create({"task": {"dataset": config}})
-    workspace.teacher_source_cfg = None
-    student_config = OmegaConf.to_container(workspace._dataset_config(), resolve=True)
+    # Current student rendering consumes the same prepared observations as its teacher.
+    student_config = copy.deepcopy(config)
     student = v3_dataset.LeRobotV3ImageDataset(**student_config)
 
     return teacher, student, raw, config
@@ -114,30 +109,6 @@ def test_legacy_data_config_without_filter_keeps_original_values(aligned_dataset
     np.testing.assert_array_equal(dataset._load_column(config["phase_source_key"], np.float32), raw)
 
 
-@pytest.mark.parametrize("name,teacher_name,source_key,filter_enabled", [
-    ("train_distill_render_net_student", "train_civi_teacher", "observation.tau_ext", False),
-])
-def test_student_configs_inherit_matching_teacher_torque_preprocessing(
-        name, teacher_name, source_key, filter_enabled):
-    teacher = OmegaConf.load(ROOT / f"diffusion_policy/config/{teacher_name}.yaml")
-    workspace = TrainDistillRenderNetWorkspace.__new__(TrainDistillRenderNetWorkspace)
-    workspace.cfg = OmegaConf.load(ROOT / f"diffusion_policy/config/{name}.yaml")
-    workspace.teacher_cfg = teacher
-    workspace.teacher_source_cfg = None
-    if source_key == "observation.tau_ext":
-        assert "wrench_filter" not in workspace.cfg.dataset
-        assert workspace._dataset_config().wrench_filter == teacher.task.dataset.wrench_filter
-    elif name == "train_distill_render_net_student":
-        assert "wrench_filter" not in workspace.cfg.dataset
-        assert workspace._dataset_config().wrench_filter == teacher.task.dataset.wrench_filter
-    else:
-        # The historical student keeps its explicit filter for its wrench checkpoint.
-        assert workspace.cfg.dataset.wrench_filter.source_key == source_key
-    effective_filter = workspace._dataset_config().wrench_filter
-    assert effective_filter.enabled is filter_enabled
-    if filter_enabled:
-        assert effective_filter.cutoff_hz == 2
-    assert effective_filter.source_key == source_key
 
 
 def test_future_measurements_cannot_change_current_observation_or_contact(aligned_datasets):

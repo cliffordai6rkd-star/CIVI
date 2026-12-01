@@ -11,9 +11,10 @@ from data_process.process_tau_ext import (
 def test_default_config_resolves_dataset_paths_from_repo_not_cwd(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     config = load_config(DEFAULT_CONFIG)
-    assert config["datasets"][0]["input"] == str(REPO_ROOT / "data/huanggua1103_25hz_3cam_lerobotv3")
-    assert config["datasets"][1]["output"] == str(REPO_ROOT / "data/board_25hz_3cam_lerobotv3_clean_ma5_l1_12p5")
-    assert config["processing"]["urdf"] == str(REPO_ROOT / "scripts/assets/xarm7/xarm7_dynamics.urdf")
+    # The remote checkout stores data through a symlink; load_config resolves it.
+    assert config["datasets"][0]["input"] == str((REPO_ROOT / "data/huanggua1103_25hz_3cam_lerobotv3").resolve())
+    assert config["datasets"][1]["output"] == str((REPO_ROOT / "data/board_25hz_3cam_lerobotv3_clean_ma5_l1_12p5").resolve())
+    assert config["processing"]["urdf"] == str((REPO_ROOT / "scripts/assets/xarm7/xarm7_dynamics.urdf").resolve())
 
 
 def test_yaml_controls_window_threshold_and_physics(tmp_path):

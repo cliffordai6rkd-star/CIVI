@@ -12,14 +12,20 @@ class CausalWrenchFilter:
         if not math.isfinite(cutoff_hz) or not math.isfinite(sample_hz) or min(cutoff_hz, sample_hz) <= 0:
             raise ValueError("Wrench cutoff and sample frequencies must be positive and finite")
         self.alpha = -math.expm1(-2.0 * math.pi * cutoff_hz / sample_hz)
+        self.cutoff_hz = float(cutoff_hz)
         self.reset()
 
     def reset(self):
         self.value = None
 
-    def __call__(self, sample):
+    def __call__(self, sample, *, dt=None):
         sample = np.asarray(sample, dtype=np.float64)
-        self.value = sample.copy() if self.value is None else self.value + self.alpha * (sample - self.value)
+        if not np.isfinite(sample).all():
+            raise ValueError('Wrench samples must be finite')
+        if dt is not None and (not math.isfinite(dt) or dt <= 0):
+            raise ValueError('Wrench sample intervals must be positive and finite')
+        alpha = self.alpha if dt is None else -math.expm1(-2.0 * math.pi * self.cutoff_hz * dt)
+        self.value = sample.copy() if self.value is None else self.value + alpha * (sample - self.value)
         return self.value.astype(np.float32)
 
 

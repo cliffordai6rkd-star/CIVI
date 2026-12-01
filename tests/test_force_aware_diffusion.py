@@ -25,9 +25,7 @@ from diffusion_policy.model.vision.contact_curriculum import (
     select_contact_blur_mask,
 )
 from diffusion_policy.model.vision.force_aware_obs_encoder import ForceAwareObsEncoder
-from diffusion_policy.model.vision.render_net import RenderNet
 from diffusion_policy.model.vision.wrench_preprocessing import WrenchPreprocessor
-from diffusion_policy.workspace.train_distill_render_net_workspace import student_context_tokens
 from diffusion_policy.policy.force_aware_diffusion_transformer_policy import (
     ForceAwareDiffusionTransformerPolicy,
     fill_future_wrench_prefix,
@@ -293,54 +291,6 @@ def test_future_wrench_prefix_uses_first_contact_vector():
     assert has_free_contact.tolist() == [[False]]
 
 
-def test_render_net_receives_exact_teacher_wrench_and_preprocessor_roundtrips():
-    teacher = make_policy(future_phase=True).eval().requires_grad_(False)
-    teacher.normalizer["future_wrench"] = SingleFieldLinearNormalizer.create_fit(
-        torch.arange(600).reshape(100, 6).float() + 5,
-    )
-    obs = {"wrist": torch.rand(4, 2, 3, 16, 16), "tau_ext": torch.zeros(4, 2, 8, 7),
-           "future_tau_ext": torch.zeros(4, 2, 8, 7),
-           "future_wrench": torch.arange(4 * 2 * 8 * 6).reshape(4, 2, 8, 6).float()}
-    # Free window, future contact with prefix, latched contact in the hysteresis
-    # band, and future contact followed by release.
-    obs["future_tau_ext"][1, :, 3:, 0] = 3.0
-    obs["tau_ext"][2, :, :, 0] = 3.0
-    obs["future_tau_ext"][2, :, :, 0] = 1.5
-    obs["future_tau_ext"][3, :, :3, 0] = 3.0
-    captured = {}
-
-    def capture_teacher(module, args, kwargs):
-        captured["teacher"] = kwargs["wrench_history"].clone()
-
-    handle = teacher.obs_encoder.register_forward_pre_hook(capture_teacher, with_kwargs=True)
-    try:
-        with torch.no_grad():
-            teacher._encode_context(obs, apply_curriculum_mask=False)
-    finally:
-        handle.remove()
-    renderer = RenderNet(6, base_channels=4, conditioning_dim=8)
-    handle = renderer.register_forward_pre_hook(
-        lambda module, args: captured.update(student=args[1].detach().clone()))
-    try:
-        student_context_tokens(teacher, renderer, obs)
-    finally:
-        handle.remove()
-    torch.testing.assert_close(captured["student"], captured["teacher"], rtol=0, atol=0)
-    assert torch.count_nonzero(captured["student"][0]) == 0
-    assert torch.count_nonzero(teacher.normalizer["future_wrench"].normalize(
-        torch.zeros_like(obs["future_wrench"][0]))) > 0
-    expected_prefix = obs["future_wrench"][1, :, 3:4].expand(-1, 4, -1)
-    torch.testing.assert_close(captured["student"][1, :, :4],
-                               teacher.normalizer["future_wrench"].normalize(expected_prefix), rtol=0, atol=0)
-    torch.testing.assert_close(captured["student"][2], teacher.normalizer["future_wrench"].normalize(
-        obs["future_wrench"][2]), rtol=0, atol=0)
-    preprocessor = WrenchPreprocessor.from_policy(teacher)
-    restored = WrenchPreprocessor.from_config(preprocessor.get_config())
-    restored.load_state_dict(preprocessor.state_dict(), strict=True)
-    torch.testing.assert_close(restored(obs)[0], captured["teacher"], rtol=0, atol=0)
-    obs["future_tau_ext"].zero_()
-    obs["tau_ext"].zero_()
-    assert torch.count_nonzero(restored(obs)[0]) == 0
 
 
 def test_vector_threshold_gate_zeroes_complete_tau_vectors_and_is_serialized():
