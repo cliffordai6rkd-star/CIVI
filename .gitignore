@@ -1,0 +1,25 @@
+# Local design notes, screenshots, and unused template assets
+/LOCAL_NOTES.md
+/preview/
+.DS_Store
+__pycache__/
+/static/css/bulma-carousel.min.css
+/static/css/bulma-slider.min.css
+/static/css/bulma.css.map.txt
+/static/css/bulma.min.css
+/static/css/fontawesome.all.min.css
+/static/images/carousel1.jpg
+/static/images/carousel2.jpg
+/static/images/carousel3.jpg
+/static/images/carousel4.jpg
+/static/images/favicon.ico
+/static/js/bulma-carousel.js
+/static/js/bulma-carousel.min.js
+/static/js/bulma-slider.js
+/static/js/bulma-slider.min.js
+/static/js/fontawesome.all.min.js
+/static/pdfs/sample.pdf
+/static/videos/banner_video.mp4
+/static/videos/carousel1.mp4
+/static/videos/carousel2.mp4
+/static/videos/carousel3.mp4

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CIVI — Contact-Informed Visuomotor Interface</title>
+  <meta name="description" content="CIVI learns to encode physical interaction signals into RGB observations, giving visuomotor policies a contact-informed visual interface.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#255ee8">
+  <link rel="icon" type="image/svg+xml" href="static/images/civi/favicon.svg">
+  <link rel="stylesheet" href="static/css/index.css">
+  <script defer src="static/js/content.js"></script>
+  <script defer src="static/js/index.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="#" aria-label="CIVI home"><img src="static/images/civi/favicon.svg" alt="" width="30" height="30">CIVI<span class="brand-rule"></span><span class="brand-note">Research project</span></a>
+      <nav aria-label="Main navigation"><a href="#idea">The idea</a><a href="#method">Method</a><a href="#experiments">Experiments</a><a href="#results">Results</a></nav>
+      <a class="nav-paper" href="static/pdfs/civi-draft.pdf" target="_blank" rel="noopener">Paper <span>Draft</span></a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero container" aria-labelledby="paper-title">
+      <p class="eyebrow">Learning to see physical interaction</p>
+      <div class="hero-wordmark" aria-hidden="true">CIVI<span class="wordmark-dot"></span></div>
+      <h1 id="paper-title">Contact-Informed Visuomotor Interface</h1>
+      <p class="paper-subtitle">Learning Force–Vision Fusion in Image Space<br class="desktop-break"> for Contact-Rich Manipulation</p>
+      <p class="hero-summary">Physical feedback, expressed through pixels.<br>CIVI turns contact signals into images that visuomotor policies can use.</p>
+      <p class="author-line">Anonymous authors <span>·</span> Research in progress</p>
+      <div class="hero-actions">
+        <a class="button button-primary" href="static/pdfs/civi-draft.pdf" target="_blank" rel="noopener"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2h7l4 4v12H5zM12 2v5h4M8 10h5M8 13h5"/></svg>Read the paper <span class="button-tag">Draft</span></a>
+        <a class="button button-outline" href="#experiments"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="4" width="11" height="12" rx="2"/><path d="m13 8 5-3v10l-5-3"/></svg>Explore experiments</a>
+        <span class="resource-pending">Code release forthcoming</span>
+      </div>
+      <div class="hero-gallery" aria-label="Two real-world tasks and two simulation tasks">
+        <a href="#demo-wipe" class="hero-shot"><img src="static/images/civi/wipe-board.webp" alt="Robot wiping a marked whiteboard" width="218" height="218"><div><span class="shot-category">Real world</span><strong>Wipe Board</strong></div></a>
+        <a href="#demo-peel" class="hero-shot"><img src="static/images/civi/peel-cucumber.webp" alt="Robot peeling a cucumber" width="218" height="218"><div><span class="shot-category">Real world</span><strong>Peel Cucumber</strong></div></a>
+        <a href="#demo-k4" class="hero-shot"><img src="static/images/civi/libero-k4.webp" alt="Robot interacting with the drawers in LIBERO-FT K4" width="224" height="224"><div><span class="shot-category">LIBERO-FT</span><strong>Drawer Manipulation</strong></div></a>
+        <a href="#demo-weight" class="hero-shot"><img src="static/images/civi/weight-sort.webp" alt="ForceBench weight sorting scene with a box and two containers" width="224" height="224"><div><span class="shot-category">ForceBench</span><strong>Weight Sort</strong></div></a>
+      </div>
+      <div class="gallery-caption"><span>Two real-world tasks. Two simulation tasks.</span><span>Research snapshots · Demo videos coming soon</span></div>
+    </section>
+
+    <section id="idea" class="section idea-section">
+      <div class="container">
+        <div class="idea-heading"><div><p class="eyebrow">The idea</p><h2>Similar images.<br><span class="blue">Different physical states.</span></h2></div><p class="section-intro">A tool hovering above a surface and one pressing against it can look almost identical. Contact signals reveal the difference. CIVI learns to make that difference accessible through the image itself.</p></div>
+        <div class="interface-flow" aria-label="RGB images and contact history enter the frozen CIVI renderer, producing contact-informed RGB for a downstream policy">
+          <div class="flow-input"><div class="input-chip"><span class="input-square blue-square"></span>Camera images <small>RGB</small></div><div class="input-chip"><span class="input-square orange-square"></span>Contact history <small>Force / torque</small></div></div>
+          <span class="flow-connector" aria-hidden="true"></span>
+          <div class="renderer-node"><img src="static/images/civi/favicon.svg" width="36" height="36" alt=""><div><strong>CIVI renderer</strong><span>Learned, then frozen</span></div></div>
+          <span class="flow-connector" aria-hidden="true"></span>
+          <div class="flow-output"><span class="pixel-mark" aria-hidden="true">▦</span><strong>Contact-informed RGB</strong><small>Same image interface</small></div>
+          <span class="flow-connector" aria-hidden="true"></span>
+          <div class="policy-node"><strong>Visuomotor policy</strong><span>Diffusion Policy &nbsp; / &nbsp; π₀</span></div>
+        </div>
+        <div class="idea-points"><p><strong>Learn the visual encoding.</strong> Action-supervised fusion guides where and how contact information is expressed in pixels.</p><p><strong>Reuse the interface.</strong> Within each task, a frozen renderer provides images for training or fine-tuning different downstream policies.</p><p><strong>Keep the policy architecture.</strong> Each downstream policy consumes the rendered RGB through its existing visual pathway.</p></div>
+        <details class="abstract"><summary>Read the project abstract</summary><p>Visually similar observations can correspond to different contact states and interaction loads, requiring different actions in contact-rich manipulation. CIVI learns a contact-informed visual interface through teacher–student distillation. An action-supervised teacher fuses physical interaction histories with visual tokens. A student renderer learns spatially gated RGB residuals using the teacher’s representation changes as supervision. Once trained, the renderer is frozen, and downstream policies are trained or fine-tuned on the resulting images while retaining their own architectures and action objectives. This project page presents two real-world tasks, Wipe Board and Peel Cucumber, and two simulation tasks, LIBERO-FT K4 and ForceBench Weight Sort.</p></details>
+      </div>
+    </section>
+
+    <section id="method" class="section container">
+      <div class="section-heading"><div><p class="eyebrow">How it works</p><h2>From contact to pixels to actions.</h2></div><p class="section-intro">Learn the fusion in a teacher.<br>Distill it into an image interface.</p></div>
+      <div class="method-stages">
+        <article><span class="stage-label">Learn</span><h3>Action-supervised fusion</h3><p>The teacher combines image features and physical interaction history to learn representations for action prediction.</p><div class="stage-tokens"><span>Visual tokens</span><span class="force-token">Contact history</span><b>Fused context</b></div></article>
+        <article><span class="stage-label">Distill</span><h3>Image-space rendering</h3><p>A spatial response mask and an RGB residual turn the teacher’s fusion into a modification of the camera image.</p><div class="stage-tokens"><span>Response mask</span><span>RGB residual</span><b>Rendered image</b></div></article>
+        <article><span class="stage-label">Reuse</span><h3>A frozen visual interface</h3><p>Freeze the renderer, then train or fine-tune downstream policies on its images using their own action-learning objectives.</p><div class="stage-tokens"><span class="frozen-token">Frozen CIVI</span><span>Policy training</span><b>Robot actions</b></div></article>
+      </div>
+      <div class="render-explorer">
+        <div class="explorer-heading"><div><span class="mini-label">Inside the visual interface</span><h3>What does CIVI change?</h3></div><div class="segmented" role="group" aria-label="Camera view"><button type="button" data-camera="side" aria-pressed="true">External camera</button><button type="button" data-camera="wrist" aria-pressed="false">Wrist camera</button></div></div>
+        <div class="render-grid">
+          <figure><img data-render="original" src="static/images/civi/k4-side-original.webp" alt="Original RGB image from the external camera" width="224" height="224" loading="lazy"><figcaption><strong>Original RGB</strong><span>The camera observation</span></figcaption></figure>
+          <figure><img data-render="mask" src="static/images/civi/k4-side-mask.webp" alt="Predicted response mask from the external camera" width="224" height="224" loading="lazy"><figcaption><strong>Response mask</strong><span>Where to modify the image</span></figcaption></figure>
+          <figure><img data-render="residual" src="static/images/civi/k4-side-residual.webp" alt="Signed RGB residual from the external camera" width="224" height="224" loading="lazy"><figcaption><strong>RGB residual</strong><span>The learned pixel changes</span></figcaption></figure>
+          <figure class="render-result"><img data-render="rendered" src="static/images/civi/k4-side-rendered.webp" alt="Contact-informed RGB image from the external camera" width="224" height="224" loading="lazy"><figcaption><strong>Contact-informed RGB</strong><span>The downstream policy input</span></figcaption></figure>
+        </div>
+        <p class="figure-note">Actual K4 renderer output · Episode 0, frame 110 · Contact phase. Mask displayed on a 0–1 scale; signed residual at 1× with zero at gray 128. These images illustrate the rendering process, not a rollout success result.</p>
+      </div>
+      <details class="architecture"><summary>Explore the draft’s full architecture</summary><a href="static/images/civi/method-overview.webp" target="_blank" rel="noopener"><img src="static/images/civi/method-overview.webp" alt="Draft method overview showing external torque estimation, teacher fusion, student distillation, and downstream policy" loading="lazy" width="2200" height="934"></a><p class="figure-note">Real-robot formulation from the draft materials; rendering insets are schematic illustrations. The current simulation implementation uses wrench histories and an independent response mask. Click the figure to enlarge.</p></details>
+    </section>
+
+    <section id="experiments" class="section experiments-section">
+      <div class="container">
+        <div class="section-heading"><div><p class="eyebrow">Experiments</p><h2>Physical interaction,<br>across four tasks.</h2></div><p class="section-intro">Maintaining contact, manipulating drawers,<br>and reasoning about weight.</p></div>
+        <div class="overview-video media-slot" data-video-slot="overview"><div class="overview-copy"><span class="mini-label">Project film</span><h3>See CIVI in action.</h3><p>A walkthrough of the interface and all four experiments.</p></div><div class="video-placeholder-label"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="6" width="26" height="20" rx="3"/><path d="m13 11 8 5-8 5z"/></svg><strong>Overview video coming soon</strong><span>Video slot reserved</span></div></div>
+        <div class="experiment-group-heading"><h3>Real-world manipulation</h3><span>Physical robot · External torque feedback</span></div>
+        <div class="demo-grid">
+          <article class="demo-card" id="demo-wipe"><div class="demo-media media-slot" data-video-slot="wipe"><img src="static/images/civi/wipe-board.webp" alt="Wipe Board rollout still from the paper draft" width="218" height="218" loading="lazy"><span class="demo-badge">Real world</span><div class="demo-pending"><span class="film-symbol" aria-hidden="true">▤</span>Demo video coming soon</div></div><div class="demo-copy"><h3>Wipe Board</h3><p>Maintain tool–surface contact while removing markings from the board.</p><div class="task-tags"><span>Sustained contact</span><span>Surface interaction</span></div></div></article>
+          <article class="demo-card" id="demo-peel"><div class="demo-media media-slot" data-video-slot="peel"><img src="static/images/civi/peel-cucumber.webp" alt="Peel Cucumber rollout still from the paper draft" width="218" height="218" loading="lazy"><span class="demo-badge">Real world</span><div class="demo-pending"><span class="film-symbol" aria-hidden="true">▤</span>Demo video coming soon</div></div><div class="demo-copy"><h3>Peel Cucumber</h3><p>Keep the peeler engaged with the curved surface throughout the peeling motion.</p><div class="task-tags"><span>Tool use</span><span>Contact continuity</span></div></div></article>
+        </div>
+        <div class="experiment-group-heading"><h3>Simulation</h3><span>LIBERO-FT &amp; ForceBench · Wrench feedback</span></div>
+        <div class="demo-grid">
+          <article class="demo-card" id="demo-k4"><div class="demo-media media-slot" data-video-slot="k4"><img src="static/images/civi/libero-k4.webp" alt="LIBERO-FT K4 recorded observation" width="224" height="224" loading="lazy"><span class="demo-badge">LIBERO-FT · K4</span><div class="demo-pending"><span class="film-symbol" aria-hidden="true">▤</span>Demo video coming soon</div></div><div class="demo-copy"><h3>Close Bottom, Open Top</h3><p>Close the bottom drawer, then open the top drawer in a sequential manipulation task.</p><div class="task-tags"><span>Articulated objects</span><span>Sequential contact</span></div></div></article>
+          <article class="demo-card" id="demo-weight"><div class="demo-media media-slot" data-video-slot="weight"><img src="static/images/civi/weight-sort.webp" alt="Weight Sort dataset scene, with a box and black and blue containers" width="224" height="224" loading="lazy"><span class="demo-badge">ForceBench</span><div class="demo-pending"><span class="film-symbol" aria-hidden="true">▤</span>Demo video coming soon</div></div><div class="demo-copy"><h3>Weight Sort</h3><p>Use interaction feedback to sort visually identical boxes by weight into the correct container.</p><div class="task-tags"><span>Hidden physical properties</span><span>Weight reasoning</span></div></div></article>
+        </div>
+        <p class="figure-note">Real-world stills come from the paper’s rollout figure. Simulation stills show a K4 observation and a Weight Sort training scene. Full demo videos will replace these covers.</p>
+      </div>
+    </section>
+
+    <section id="results" class="section container">
+      <div class="section-heading"><div><p class="eyebrow">Results</p><h2>A visual interface.<br>Multiple policy backbones.</h2></div><div class="results-status"><span>Preliminary results</span><p>Reported separately by task and protocol.</p></div></div>
+      <div class="results-tabs" role="tablist" aria-label="Experimental results"><button type="button" id="tab-k4" role="tab" aria-selected="true" aria-controls="panel-k4" data-tab="k4">LIBERO-FT K4</button><button type="button" id="tab-real" role="tab" aria-selected="false" aria-controls="panel-real" data-tab="real" tabindex="-1">Real world</button><button type="button" id="tab-weight" role="tab" aria-selected="false" aria-controls="panel-weight" data-tab="weight" tabindex="-1">ForceBench Weight Sort</button></div>
+      <div id="panel-k4" role="tabpanel" aria-labelledby="tab-k4" tabindex="0">
+        <div class="result-feature"><div class="result-feature-copy"><span class="mini-label">LIBERO-FT · K4</span><h3>Contact information,<br>through the visual pathway.</h3><p>Compare RGB policies with their CIVI counterparts on closing the bottom drawer and opening the top drawer.</p><label class="select-label" for="backbone">Policy backbone</label><select id="backbone"><option value="dino">DINO · Diffusion Policy</option><option value="imagenet">ImageNet · Diffusion Policy</option><option value="pi0">π₀</option></select></div><div class="chart-block"><div class="chart-head"><span>Task success rate</span><strong id="chart-gain">+18.00 pp</strong></div><div id="comparison-chart" aria-live="polite"><div class="bar-row"><div class="bar-label"><span id="baseline-label">DP DINO</span><strong id="baseline-score">69.33%</strong></div><div class="bar-track"><div id="baseline-bar" class="bar baseline-bar" style="width:69.33%"></div></div></div><div class="bar-row"><div class="bar-label"><span id="civi-label">CIVI-DP DINO</span><strong id="civi-score">87.33%</strong></div><div class="bar-track"><div id="civi-bar" class="bar civi-bar" style="width:87.33%"></div></div></div><div class="chart-axis"><span>0%</span><span>50%</span><span>100%</span></div></div><p class="figure-note">Absolute gain in percentage points (pp). Values from the supplied preliminary result table.</p></div></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="K4 detailed results, horizontally scrollable"><table><caption>LIBERO-FT K4 · Reported success rates</caption><thead><tr><th scope="col">Method</th><th scope="col">Success rate</th><th scope="col">Successes / trials</th></tr></thead><tbody id="k4-table"></tbody></table></div><p class="source-note">Source: author-provided result table, received December 2, 2026. Trial counts are shown only where supplied. A dash indicates an unreported value; protocol equivalence for additional baselines remains to be confirmed.</p>
+      </div>
+      <div id="panel-real" role="tabpanel" aria-labelledby="tab-real" tabindex="0" hidden>
+        <div class="result-panel-heading"><h3>Two real-world tasks</h3><p>Successes out of 20 trials per task, as reported in Table 1 of the paper draft. DP uses DDPM sampling.</p></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Real-world results, horizontally scrollable"><table><caption>Real-world success · Paper draft</caption><thead><tr><th scope="col">Task</th><th scope="col">π₀ RGB</th><th scope="col" class="ours-text">π₀ + CIVI</th><th scope="col">DP RGB</th><th scope="col" class="ours-text">DP + CIVI</th><th scope="col">TA-VLA</th></tr></thead><tbody><tr><th scope="row">Wipe Board</th><td>55% <small>11 / 20</small></td><td class="ours-text">70% <small>14 / 20</small></td><td>20% <small>4 / 20</small></td><td class="ours-text">50% <small>10 / 20</small></td><td>60% <small>12 / 20</small></td></tr><tr><th scope="row">Peel Cucumber</th><td>60% <small>12 / 20</small></td><td class="ours-text">80% <small>16 / 20</small></td><td>30% <small>6 / 20</small></td><td class="ours-text">45% <small>9 / 20</small></td><td>75% <small>15 / 20</small></td></tr></tbody></table></div>
+        <p class="source-note">Source: supplied paper draft, Table 1. Only the two selected real-world tasks are shown. Results await the updated manuscript; the original three-task averages are omitted.</p>
+      </div>
+      <div id="panel-weight" role="tabpanel" aria-labelledby="tab-weight" tabindex="0" hidden><div class="pending-results"><img src="static/images/civi/weight-sort.webp" alt="ForceBench Weight Sort scene" width="224" height="224" loading="lazy"><div><span class="mini-label">ForceBench · Weight Sort</span><h3>Results coming soon.</h3><p>The evaluation space is reserved for baseline and CIVI success rates. The supplied table does not yet report Weight Sort results.</p><span class="pending-pill">Awaiting evaluation results</span></div></div></div>
+    </section>
+
+    <section class="resources-section"><div class="container resources-inner"><div><p class="eyebrow">Continue exploring</p><h2>The details behind CIVI.</h2><p>Read the full method and experimental discussion in the paper draft.</p></div><a class="button button-primary" href="static/pdfs/civi-draft.pdf" target="_blank" rel="noopener">Read the paper <span class="button-tag">Draft</span></a></div></section>
+  </main>
+  <footer class="container"><div class="footer-main"><a class="brand" href="#">CIVI</a><span>Contact-Informed Visuomotor Interface</span><span class="footer-draft">Project page · Initial design</span></div><p>Paper and results are preliminary. Author information, public code, and citation details will be added with the release.</p><p class="template-credit">Started from the <a href="https://github.com/eliahuhorwitz/Academic-project-page-template" target="_blank" rel="noopener">Academic Project Page Template</a>, adapted from <a href="https://nerfies.github.io/" target="_blank" rel="noopener">Nerfies</a>. Template licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p></footer>
+</body>
+</html>
