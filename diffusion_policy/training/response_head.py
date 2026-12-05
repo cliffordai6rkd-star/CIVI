@@ -1,5 +1,6 @@
 """Fit an independent response mask using same-partition counterfactual wrench donors."""
 import torch
+import numpy as np
 from torch.nn import functional as F
 from .response import targets
 from diffusion_policy.model.vision.independent_response_mask import IndependentResponseMask
@@ -46,7 +47,11 @@ def fit_response_head(teacher, data, basis):
     # Fixed donors are known only for generating training labels and scoring the held-out frames.
     raw_train = make_targets(teacher, data, tr, basis, 3)
     raw_val = make_targets(teacher, data, va, basis, 1)[:, 0]
-    scale = torch.quantile(raw_train.flatten(), .99).item()
+    # torch.quantile rejects tensors with more than 2**24 elements; larger
+    # demonstration sets require the same exact percentile on the CPU.
+    values = raw_train.flatten()
+    scale = (float(np.quantile(values.numpy(), .99)) if values.numel() > 2**24
+             else torch.quantile(values, .99).item())
     train = (raw_train / scale).clamp(0, 1).mean(1).cuda()
     val = (raw_val / scale).clamp(0, 1).cuda()
     torch.manual_seed(SEED)

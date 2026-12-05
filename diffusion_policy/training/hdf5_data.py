@@ -101,7 +101,10 @@ def prepare(config_path, out, task, dino):
 @torch.no_grad()
 def raw_features(directory, dino, kind, device='cuda'):
     from diffusion_policy.model.vision.imagenet_vit_patches import ImageNetViTPatches, IMAGENET_VIT
-    path=directory/('raw_features.pt' if kind=='dino' else 'imagenet_raw_features.pt')
+    if kind not in ('dino', 'imagenet', 'imagenet-cls'):
+        raise ValueError(f'Unknown frozen encoder feature kind: {kind}')
+    path=directory/{'dino':'raw_features.pt', 'imagenet':'imagenet_raw_features.pt',
+                    'imagenet-cls':'imagenet_raw_cls.pt'}[kind]
     if path.exists():
         return path
     rgb=torch.load(directory/'raw_rgb.pt',mmap=True,weights_only=True)['rgb']
@@ -116,13 +119,26 @@ def raw_features(directory, dino, kind, device='cuda'):
     else:
         encoder=ImageNetViTPatches().to(device).eval()
         encode=encoder;name=IMAGENET_VIT
-    features=torch.empty(len(rgb),2,196,768,dtype=torch.float16)
+    # The ImageNet patch and CLS baselines share one frozen encoder pass.
+    targets = {path: 196} if kind=='dino' else {
+        directory/'imagenet_raw_features.pt':196, directory/'imagenet_raw_cls.pt':1}
+    outputs = {target:torch.empty(len(rgb),2,count,768,dtype=torch.float16)
+               for target,count in targets.items() if not target.exists()}
     for begin in range(0,len(rgb),24):
         images=rgb[begin:begin+24].flatten(0,1).to(device).float()/255
         with torch.autocast(torch.device(device).type,dtype=torch.bfloat16,enabled=torch.device(device).type=='cuda'):
-            tokens=encode(images)
-        if tokens.shape[1:] != (196,768):
-            raise ValueError('Current distillation requires 196 ViT-B/16 tokens of width 768')
-        features[begin:begin+24]=tokens.reshape(-1,2,196,768).half().cpu()
-    save(path,dict(z=features,policy_visual_encoder=name))
+            if kind=='dino':
+                encoded = {path:encode(images)}
+            else:
+                cls,patches=encoder.cls_and_patches(images)
+                encoded={directory/'imagenet_raw_features.pt':patches, directory/'imagenet_raw_cls.pt':cls}
+        for target,features in outputs.items():
+            tokens=encoded[target];count=targets[target]
+            if tokens.shape[1:] != (count,768):
+                raise ValueError(f'Expected {count} ViT-B/16 tokens of width 768')
+            features[begin:begin+24]=tokens.reshape(-1,2,count,768).half().cpu()
+        if begin % 2400 == 0:
+            print('RAW_FEATURES',kind,begin+len(images)//2,'/',len(rgb),flush=True)
+    for target,features in outputs.items():
+        save(target,dict(z=features,policy_visual_encoder=name))
     return path

@@ -1,5 +1,6 @@
 """Completed local models remain evaluable during a remote training outage."""
 import importlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -33,3 +34,13 @@ def test_ready_mode_skips_unready_completed_active_and_backoff():
     assert ready[:2]==[(k4,'dp-t'),(k4,'dp-force')]
     assert not set(ready).intersection(set(pending)|complete|set(active)|set(retry))
     assert len(ready)==9
+
+
+def test_fixed_environment_results_do_not_count_as_current(tmp_path):
+    path=tmp_path/'evaluation_complete.json'
+    record=dict(rollout_count=150,success_count=144,simulation_reset_protocol='libero_fixture_reset_v1')
+    path.write_text(json.dumps(record))
+    assert queue.current_evaluation(tmp_path) is None
+    record['simulation_reset_protocol']=queue.EVALUATION_PROTOCOL
+    path.write_text(json.dumps(record))
+    assert queue.current_evaluation(tmp_path)['success_count']==144

@@ -1,0 +1,12 @@
+# ForceBench 31acf7353d2f723985e6576a5708f67a81707d61 reference runtime.
+# Install in its own Python 3.12 environment, never in fdp or an OpenPI env.
+isaaclab[isaacsim]==3.0.0b2.post1
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+numpy==2.3.1
+usd-core==25.11
+opencv-python-headless==4.13.0.90
+h5py==3.16.0
+msgpack==1.2.1
+websockets==12.0
+Pillow==12.2.0

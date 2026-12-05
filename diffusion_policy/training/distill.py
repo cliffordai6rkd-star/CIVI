@@ -4,7 +4,7 @@ import numpy as np
 import torch
 from torch import nn
 from torch.nn import functional as F
-from diffusion_policy.model.vision.response_renderer import FullpatchRenderer
+from diffusion_policy.model.vision.response_renderer import FullpatchRenderer, RGB_CLIP_ONLY
 from diffusion_policy.model.vision.independent_response_mask import ResponseMaskedRenderer
 from . import response as base
 from .early_stopping import StudentEarlyStopping
@@ -20,32 +20,40 @@ def validation(teacher, model, data, bottleneck, batch):
             target = base.mask_context(base.targets(teacher, z, w, gate) - base.targets(teacher, z, alt[0], gate), gate)
             contexts = [base.context(teacher, model(images, z, v, gate)) for v in (w, alt[0])]
             response = base.mask_context(contexts[0] - contexts[1], gate)
-            encoded = bottleneck.encode(response - target)
+            projected_mse = 0.
+            if bottleneck is not None:
+                encoded = bottleneck.encode(response - target)
+                projected_mse = encoded.square().mean().item()*bottleneck.response_scale.item()
         n = int(gate.sum())
         totals += [F.mse_loss(response, target).item()*n,
-                   encoded.square().mean().item()*bottleneck.response_scale.item()*n,
+                   projected_mse*n,
                    target.square().mean().item()*n, n]
-    return dict(context_response_mse=float(totals[0]/totals[3]),
-                latent_response_mse=float(totals[1]/totals[3]),
-                zero_response_mse=float(totals[2]/totals[3]))
+    result = dict(context_response_mse=float(totals[0]/totals[3]),
+                  zero_response_mse=float(totals[2]/totals[3]))
+    if bottleneck is not None:
+        result['latent_response_mse'] = float(totals[1]/totals[3])
+    return result
 
 
-def distill(args, teacher, data, bottleneck, *, response_mask=None):
+def distill(args, teacher, data, bottleneck, *, response_mask=None, rgb_clip_only=False):
     directory = args.out / 'renderer'
     directory.mkdir(exist_ok=True)
     best = directory / 'best.pt'
     selection_path = directory / 'selection.json'
+    if rgb_clip_only and (response_mask is not None or bottleneck is not None):
+        raise ValueError('RGB-clip-only distillation uses full context without a mask')
+    monitor = 'context_response_mse' if rgb_clip_only else 'latent_response_mse'
     stopping_config = dict(max_epochs=args.epochs, patience=args.patience,
                            min_delta=args.min_delta, min_epochs=args.min_epochs,
-                           monitor='latent_response_mse', mode='min', validation_every_epochs=1)
+                           monitor=monitor, mode='min', validation_every_epochs=1)
     if selection_path.exists():
         selection = json.loads(selection_path.read_text())
         if selection['early_stopping'] != stopping_config or not best.exists():
             raise ValueError('Completed student selection does not match this run')
         return best
     torch.manual_seed(args.seed)
-    model = FullpatchRenderer(teacher).cuda()
-    architecture = 'fullpatch'
+    model = FullpatchRenderer(teacher, bounded_residual=not rgb_clip_only).cuda()
+    architecture = RGB_CLIP_ONLY if rgb_clip_only else 'fullpatch'
     if response_mask is not None:
         from diffusion_policy.model.vision.independent_response_mask import ResponseMaskedRenderer
         architecture = 'fullpatch_independent_response'
@@ -75,7 +83,8 @@ def distill(args, teacher, data, bottleneck, *, response_mask=None):
         if response_mask is not None:
             response_mask.eval()
         totals = np.zeros(5)
-        for rows in base.batches(data['train'].numpy(), args.batch, args.seed+epoch-1):
+        batches = base.batches(data['train'].numpy(), args.batch, args.seed+epoch-1)
+        for step, rows in enumerate(batches, 1):
             images, z, w, gate, alternates = base.inputs(data, rows, 3)
             other = alternates[(epoch-1) % 3]
             with torch.no_grad(), base.amp():
@@ -85,23 +94,32 @@ def distill(args, teacher, data, bottleneck, *, response_mask=None):
                 real, wrong = model(images, z, w, gate), model(images, z, other, gate)
                 c = base.mask_context(base.context(teacher, real, grad=True), gate)
                 other_c = base.mask_context(base.context(teacher, wrong, grad=True), gate)
-                response_loss = bottleneck.encode(c-other_c-delta).square().mean()*bottleneck.response_scale
+                response_error = c-other_c-delta
+                if rgb_clip_only:
+                    response_loss = response_error.square().mean()
+                else:
+                    response_loss = bottleneck.encode(response_error).square().mean()*bottleneck.response_scale
                 absolute = F.mse_loss(c, target)
                 pixel = F.mse_loss(real[gate], images[gate])
-                loss = response_loss + .1*absolute + pixel
+                loss = response_loss + .1*absolute
+                if not rgb_clip_only:
+                    loss = loss + pixel
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
             nn.utils.clip_grad_norm_(parameters, 1., error_if_nonfinite=True)
             optimizer.step()
             n = int(gate.sum())
             totals += n*np.array([loss.item(), response_loss.item(), absolute.item(), pixel.item(), 1])
-        entry = dict(epoch=epoch, loss=float(totals[0]/totals[-1]), latent_response_mse=float(totals[1]/totals[-1]),
+            if rgb_clip_only and (step == 1 or step % 200 == 0):
+                print(f'epoch={epoch} batch={step} loss={loss.item():.6f}', flush=True)
+        entry = dict(epoch=epoch, loss=float(totals[0]/totals[-1]),
                      absolute_context_mse=float(totals[2]/totals[-1]), pixel_mse=float(totals[3]/totals[-1]))
+        entry[monitor] = float(totals[1]/totals[-1])
         state = {k:v.detach().cpu() for k,v in model.state_dict().items()}
         entry['validation'] = validation(teacher, model, data, bottleneck, args.batch)
-        improved = stopping.update(entry['validation']['latent_response_mse'], epoch)
+        improved = stopping.update(entry['validation'][monitor], epoch)
         checkpoint = dict(state=state, architecture=architecture, epoch=epoch, seed=args.seed,
-                          teacher=str(args.teacher.resolve()), rgb_limit=base.LIMIT,
+                          teacher=str(args.teacher.resolve()), rgb_limit=None if rgb_clip_only else base.LIMIT,
                           validation=entry['validation'], early_stopping=stopping_config,
                           metadata=getattr(args, 'checkpoint_metadata', {}))
         if improved:

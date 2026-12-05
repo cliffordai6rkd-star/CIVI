@@ -21,7 +21,10 @@ checkpoints/
 models/
 pretrain_models/
 libero_ft_model/
-third_party/
+third_party/*
+!third_party/libero90/
+third_party/libero90/*
+!third_party/libero90/eval_policy.py
 
 
 # Local package/model caches and Docker wheel download artifacts.

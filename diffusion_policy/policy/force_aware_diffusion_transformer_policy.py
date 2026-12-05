@@ -208,9 +208,9 @@ class ForceAwareDiffusionTransformerPolicy(BaseImagePolicy):
             )
 
         action_dim = action_shape[0]
-        if action_representation not in {"ee_pose", "ee_pose_delta", "joint_position"}:
+        if action_representation not in {"ee_pose", "ee_pose_delta", "joint_position", "ee_pose_rpy_absolute", "ee_xyz_delta_rpy_absolute"}:
             raise ValueError(
-                "action_representation must be 'ee_pose', 'ee_pose_delta', or 'joint_position'"
+                "Unsupported action_representation"
             )
         if relative_pose_actions and action_representation != "ee_pose":
             raise ValueError("relative_pose_actions requires action_representation='ee_pose'")

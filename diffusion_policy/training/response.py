@@ -18,10 +18,8 @@ def report(path, values):
     path.write_text(json.dumps(values, indent=2, allow_nan=False) + "\n")
 
 def save(path, data):
-    partial = path.with_suffix(".tmp")
-    with partial.open("wb") as stream:
-        torch.save(data, stream)
-    partial.replace(path)
+    from .policy_models import save as save_checkpoint
+    save_checkpoint(path, data)
 
 def clock():
     return round(time.monotonic() - START, 1)

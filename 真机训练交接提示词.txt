@@ -1,0 +1,93 @@
+请在本机部署并启动 CIVI 的真机数据训练。先核对代码和数据，再按照以下已确认主线执行。
+
+1. 更新代码并确认版本
+
+仓库：https://github.com/cliffordai6rkd-star/CIVI.git
+分支：V
+目标提交：4f79279668f40a826a9e3d977d0b0840e651c4f3
+代码版本：0.3.0
+
+先检查并保留本机已有改动，再从 origin 更新。核对 git rev-parse HEAD，以及 diffusion_policy.__version__；不要仅凭分支名判断版本，也不要继续使用旧教师/学生入口。
+
+阅读 README 中“当前模型和训练协议”及“真机 / 其他 HDF5 数据”。当前统一入口是 train.py。
+
+2. 检查本机 HDF5 数据，只选两个相机
+
+复制 diffusion_policy/config/hdf5_two_camera.yaml，按实际数据填写文件路径、episode group、动作字段、wrench 字段和两个相机字段。
+
+确认两个相机的实际视角，优先沿用既定的外部视角和腕部视角；明确记录字段名和顺序。基线、教师、响应头、RenderNet、学生必须始终使用相同两路相机，其余相机不进入训练。
+
+检查图像、动作、wrench 的时间对齐。当前 loader 要求逐行对齐，不允许通过截断或使用未来帧凑长度。异步数据须先做明确的因果对齐。
+
+确认动作是 joint_position 还是 ee_pose_delta，核对维数、单位和裁剪范围。不要把真机关节动作默认裁剪到仿真的 [-1,1]。
+
+wrench 必须明确为六维末端力/力矩，顺序 Fx、Fy、Fz、Tx、Ty、Tz。检查坐标系、单位、传感器偏置、采样率和时间戳单位，不要把七维关节外力矩直接当成六维 wrench。
+
+3. 严格核对模型主线
+
+A. ImageNet DP-T 基线
+原始双相机 RGB → 冻结 torchvision ViT-B/16 IMAGENET1K_V1 → patch 特征 → 动作 DP。
+使用 patch，不改成 CLS；基线不读取 wrench。
+
+B. Contact-aware DP 教师
+冻结 DINOv3 ViT-B/16 patch 编码器；
+20 帧六维 wrench 历史；
+两层 wrench LSTM；
+两层以图像为 query 的 cross-attention；
+DiT 动作预测。
+保留当前因果接触开关和非接触旁路，不恢复旧的 phase 预测、curriculum 或重采样分支。
+
+C. 独立响应区域网络
+必须有自己的 CNN + GRU，读取 RGB 和 wrench，与 RenderNet 不共享网络参数。
+监督来自同图像、同接触模式下，真实/替换 wrench 引起的教师 context 差异，经 rank-32 投影后的响应范数。
+不是直接学习 attention 热力图。
+预测 14×14 响应，再双线性上采样到 224×224。
+使用训练集全局 p99 归一化；验证沿用训练统计，不改成逐图归一化。
+训练 24 轮后冻结，再训练 RenderNet。
+
+D. RenderNet 蒸馏
+视觉编码器继续使用 DINO，不换 ImageNet。
+使用冻结的教师力编码器，以独立响应网络预测的掩码约束 RGB 残差；残差幅度上限为 0.08。
+保持当前配对 context 响应损失、0.1 倍绝对 context MSE 和 RGB 像素 MSE。
+真实/替换 wrench 分支分别预测掩码；donor 来自同一训练或验证分区的不同 episode，不跨分区。
+冻结教师参数，但保留损失经视觉编码器回传到渲染图像的梯度。
+
+E. 最终学生 ImageNet DP
+使用 RenderNet 生成并量化为 uint8 的 RGB，重新训练动作 DP。
+视觉编码器与 ImageNet DP-T 基线一致，使用冻结的 ImageNet ViT-B/16 patch 特征。
+最终动作 DP 不直接读取 wrench；整个渲染系统仍需要实测 wrench。
+每帧按当前观察位置渲染一次，进入历史窗口时复用同一张渲染图像。
+
+请对照实际实例化的网络、输入张量、冻结参数和梯度路径检查以上结构，不要只核对配置名称。
+
+4. 保持 dataloader 与 checkpoint 的 wrench 处理一致
+
+使用项目的共享预处理：
+原始 wrench → 单位转换/去偏置 → episode 内因果低通 → 接触防抖 → 20 帧历史 → 模型内保存的归一化。
+
+滤波在完整 episode 上执行一次，再切窗口；每个 episode 重置状态，不能逐窗口重置或重复滤波。timestamp 模式使用真实 dt，整数纳秒时间先做差再换算。
+
+核对真实采样率与接触阈值，不能未经检查照搬示例中的 20 Hz、8 Hz 和 8 N。
+
+各阶段 checkpoint 必须包含 observation_preprocessing 和 normalizer_state。在线恢复使用：
+diffusion_policy.common.observation_stream.CheckpointObservationStream
+从 checkpoint 加载相机与滤波配置，不另写一套默认参数，也不再次手动滤波、归一化。
+
+5. 数据划分、验证和正式训练
+
+按整个 episode 划分训练/验证，所有方法共用划分。50 条数据时使用 45/5；其他数量按配置划分，记录具体 episode 清单。归一化、响应 p99 和响应瓶颈只拟合训练集。
+
+先运行：
+python -m pytest -q tests/test_hdf5_mainline.py tests/test_wrench_filter_alignment.py tests/test_force_aware_diffusion.py tests/test_student_early_stopping.py
+
+再检查本机真实数据的一个 batch，并在独立测试输出目录完成短训练和 checkpoint 恢复验证。测试输出不得作为正式训练目录复用。
+
+按 README 给出的参数依次启动：
+prepare → baseline → teacher → response-head → renderer → render-data → student
+
+配置好 --dataset-config、--data、--baseline-out、--teacher-out、--student-out、--dino 和 --gpu 后，可以用 python train.py all 执行完整顺序。
+
+正式动作策略保留最多 20 万步、每 2,000 步验证、patience=20 的早停；使用最佳 EMA 权重。RenderNet 保留当前验证早停设置。
+
+完成核对后启动正式训练，并向我汇报：
+实际 commit 和版本、两个相机字段、数据划分、动作与 wrench 语义、滤波参数、结构核对结果、每阶段的 GPU/执行顺序、日志和权重路径。不要只提交计划而不执行已具备条件的训练。

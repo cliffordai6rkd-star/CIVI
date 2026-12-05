@@ -1,0 +1,32 @@
+files: /home/lcy/code/civi/data/forcebench_weight_sort/hdf5/*.h5
+episode_group: /
+cameras:
+  side: image
+  wrist: wrist_image
+color_order: rgb
+flip_vertical: false
+action_key: actions
+action_representation: ee_pose_rpy_absolute
+action_clip: null
+horizon: 9
+split_seed: 61
+validation_ratio: 0.1
+wrench:
+  version: 1
+  source_key: wrench
+  columns: [0, 1, 2, 3, 4, 5]
+  scale: [1, 1, 1, 1, 1, 1]
+  bias: [0, 0, 0, 0, 0, 0]
+  history_steps: 20
+  timestamp_key: timestamp
+  timestamp_unit: s
+  filter:
+    enabled: true
+    cutoff_hz: 8.0
+    sample_hz: 15.0
+    time_mode: timestamps
+  contact:
+    contact_threshold: 0.15
+    free_threshold: 0.15
+    enter_frames: 5
+    exit_frames: 5

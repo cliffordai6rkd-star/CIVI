@@ -14,6 +14,18 @@ ORIGINAL = Path('/home/djhpc/civi_baselines_20261130')
 REPO = Path('/home/lcy/code/civi')
 CONTROL = REPO/'data/outputs/2026.11.30/imagenet_baselines_holdout45'
 BASE = CONTROL.parent/'baselines_patience20'
+EVALUATION_PROTOCOL = 'libero_fixture_reset_envseed_per_state_v2'
+
+
+def current_evaluation(out):
+    path = out/'evaluation_complete.json'
+    if not path.is_file():
+        return None
+    record = read(path)
+    if record.get('simulation_reset_protocol') != EVALUATION_PROTOCOL:
+        return None
+    assert record['rollout_count'] == 150
+    return record
 
 
 def run_path(parent, task, method):

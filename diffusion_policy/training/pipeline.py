@@ -43,7 +43,7 @@ def load_teacher(checkpoint, dino):
     return teacher.eval().requires_grad_(False)
 
 
-def response_inputs(args):
+def response_inputs(args, *, fit_projection=True):
     import torch
     from .data import prepare_cache
     from . import response
@@ -54,6 +54,8 @@ def response_inputs(args):
     cache.mkdir(exist_ok=True)
     data = prepare_cache(teacher, metadata, cache, args.data, args.teacher_out/'best_native.ckpt', args.raw_rgb)
     response.CHECKPOINT = args.teacher_out/'best_native.ckpt'
+    if not fit_projection:
+        return teacher, metadata, data, None
     latent = cache/'latent'
     latent.mkdir(exist_ok=True)
     if not (latent/'bottleneck.pt').exists():
@@ -85,25 +87,40 @@ def train_renderer(args):
     from .distill import distill
     from diffusion_policy.model.vision.independent_response_mask import IndependentResponseMask
 
+    rgb_clip_only = args.renderer_mode == 'rgb-clip-only'
+    architecture = 'fullpatch_rgb_clip_only' if rgb_clip_only else 'fullpatch_independent_response'
+    protocol_path = args.student_out/'protocol.json'
+    if protocol_path.exists() and read_json(protocol_path)['architecture'] != architecture:
+        raise ValueError('Renderer configuration differs from this output directory')
     if (args.student_out/'renderer/selection.json').is_file():
         return
-    teacher, metadata, data, bottleneck = response_inputs(args)
-    saved = torch.load(args.student_out/'response_head.pt', weights_only=True)
-    head = IndependentResponseMask().cuda().eval()
-    head.load_state_dict(saved['state'])
+    teacher, metadata, data, bottleneck = response_inputs(args, fit_projection=not rgb_clip_only)
+    head = None
+    if rgb_clip_only:
+        constraints = dict(
+            contact_gate=True, residual_limit=None, linear_residual_scale=0.08,
+            rgb_range=[0, 1], response_mask=False, response_dimensions=256,
+            pixel_loss_weight=0., absolute_context_loss_weight=0.1,
+            initialization='Seeded fresh renderer with frozen teacher force encoder',
+        )
+    else:
+        saved = torch.load(args.student_out/'response_head.pt', weights_only=True)
+        head = IndependentResponseMask().cuda().eval()
+        head.load_state_dict(saved['state'])
+        constraints = dict(response_normalization='training-set p99',
+                           train_scale_p99=saved['fit']['train_scale_p99'])
     settings = SimpleNamespace(out=args.student_out, teacher=args.teacher_out/'best_native.ckpt',
                                epochs=200, patience=15, min_delta=1e-4, min_epochs=12, batch=12, seed=61)
     from .policy_models import checkpoint_metadata
     settings.checkpoint_metadata = checkpoint_metadata(metadata)
     write_json(args.student_out/'protocol.json', dict(
-        task=args.task, architecture='fullpatch_independent_response',
+        task=args.task, architecture=architecture,
         teacher=str(settings.teacher), renderer_visual_encoder='DINOv3 ViT-B/16',
-        policy_visual_encoder=ENCODER, response_normalization='training-set p99',
-        train_scale_p99=saved['fit']['train_scale_p99'],
+        policy_visual_encoder=ENCODER, **constraints,
         training_episode_ids=metadata['training_episode_ids'],
         validation_episode_ids=metadata['validation_episode_ids'],
     ))
-    distill(settings, teacher, data, bottleneck, response_mask=head)
+    distill(settings, teacher, data, bottleneck, response_mask=head, rgb_clip_only=rgb_clip_only)
 
 
 def render_data(args):
@@ -111,7 +128,7 @@ def render_data(args):
 
     if (args.student_out/'rendered_ready.json').is_file():
         return
-    teacher, metadata, data, _ = response_inputs(args)
+    teacher, metadata, data, _ = response_inputs(args, fit_projection=False)
     directory = args.student_out/'dp_data'
     checkpoint = args.student_out/'renderer/best.pt'
     prepare_dp_data(teacher, metadata, data, directory, checkpoint)
@@ -128,7 +145,12 @@ def parse_args(argv=None):
     parser.add_argument('--data', type=Path, help='Prepared 45/5 metadata, wrench, raw DINO features and ready.json')
     parser.add_argument('--teacher-out', type=Path)
     parser.add_argument('--student-out', type=Path)
+    parser.add_argument('--renderer-mode', choices=('independent-mask', 'rgb-clip-only'),
+                        default='independent-mask')
     parser.add_argument('--baseline-out', type=Path)
+    parser.add_argument('--baseline-method', choices=('dp-t', 'dp-force', 'dino-dp'), default='dp-t')
+    parser.add_argument('--student-encoder', choices=('imagenet', 'dino'), default='imagenet')
+    parser.add_argument('--student-data', type=Path, help='Reuse an existing renderer RGB/metadata directory')
     parser.add_argument('--dino', type=Path, default=REPO/'model/model/dinov3-vitb16-pretrain-lvd1689m')
     parser.add_argument('--raw-rgb', type=Path, help='Override ready.json raw_rgb_source after moving hosts')
     parser.add_argument('--gpu', default='0', help='CUDA_VISIBLE_DEVICES on this host')
@@ -136,8 +158,14 @@ def parse_args(argv=None):
     parser.add_argument('--max-steps', type=int, default=200000)
     parser.add_argument('--validate-every', type=int, default=2000)
     parser.add_argument('--batch-size', type=int, default=32)
+    parser.add_argument('--validation-batch-size', type=int,
+                        help='Defaults to training batch; keep unchanged when resuming for comparable validation noise')
     parser.add_argument('--patience', type=int, default=20)
     args = parser.parse_args(argv)
+    if args.renderer_mode == 'rgb-clip-only' and args.student_out is None:
+        parser.error('Use a separate --student-out for rgb-clip-only distillation')
+    if args.renderer_mode == 'rgb-clip-only' and args.stage == 'response-head':
+        parser.error('rgb-clip-only has no response head to train')
     args.task = TASKS.get(args.task, args.task)
     if not re.fullmatch(r'[A-Za-z0-9_-]+', args.task):
         parser.error('--task must be a directory-safe task name')
@@ -167,12 +195,13 @@ def run_stage(args):
     elif args.stage == 'prepare':
         raise ValueError('prepare requires --dataset-config')
     settings = dict(dino=args.dino, max_steps=args.max_steps, validate_every=args.validate_every,
-                    batch_size=args.batch_size, patience=args.patience)
+                    batch_size=args.batch_size, validation_batch_size=args.validation_batch_size,
+                    patience=args.patience)
     if args.stage == 'prepare':
         return
     if args.stage in ('teacher', 'baseline'):
         train_policy(SimpleNamespace(out=args.teacher_out if args.stage=='teacher' else args.baseline_out,
-            data=args.data, method='teacher' if args.stage=='teacher' else 'dp-t', **settings))
+            data=args.data, method='teacher' if args.stage=='teacher' else args.baseline_method, **settings))
     elif args.stage == 'response-head':
         train_response_head(args)
     elif args.stage == 'renderer':
@@ -180,8 +209,8 @@ def run_stage(args):
     elif args.stage == 'render-data':
         render_data(args)
     else:
-        train_policy(SimpleNamespace(out=args.student_out/'dp', data=args.student_out/'dp_data',
-                                     method='civi-dp', **settings))
+        train_policy(SimpleNamespace(out=args.student_out/'dp', data=args.student_data or args.student_out/'dp_data',
+                                     method='civi-dp-dino' if args.student_encoder=='dino' else 'civi-dp', **settings))
 
 
 def main(argv=None):
@@ -195,6 +224,8 @@ def main(argv=None):
         # A fresh interpreter releases the teacher and RGB caches between stages.
         forwarded = list(sys.argv[1:] if argv is None else argv)
         stages=('teacher', 'response-head', 'renderer', 'render-data', 'student')
+        if args.renderer_mode == 'rgb-clip-only':
+            stages = tuple(stage for stage in stages if stage != 'response-head')
         if args.dataset_config:
             stages=('prepare', 'baseline', *stages)
         for stage in stages:

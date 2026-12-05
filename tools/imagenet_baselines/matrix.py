@@ -1,7 +1,8 @@
 """Live four-task training schedule and unified 5090 rollout results."""
 from pathlib import Path
 import json
-from experiment import CONTROL, METHODS, TASKS, read
+import yaml
+from experiment import CONTROL, METHODS, TASKS, read, current_evaluation, EVALUATION_PROTOCOL
 from priority import LOCAL, policy_out, root
 
 BASE_CARDS=('4090-A','4090-B','4090-C','4090-D')
@@ -9,13 +10,14 @@ CHAIN_CARDS=('5090','4090-C','4090-D','4090-A')
 
 def trials(path):
     files=sorted((path/'evaluation').rglob('rollouts.jsonl'),key=lambda p:p.stat().st_mtime)
+    files=[p for p in files if p.with_name('config.yaml').is_file()
+           and yaml.safe_load(p.with_name('config.yaml').read_text()).get('simulation_reset_protocol')==EVALUATION_PROTOCOL]
     return sum(line.endswith('}') for line in files[-1].read_text().splitlines()) if files else 0
 
 def final_result(out):
-    if not (out/'evaluation_complete.json').exists():
+    record=current_evaluation(out)
+    if record is None:
         return None
-    record=read(out/'evaluation_complete.json')
-    assert record['rollout_count']==150 and record['simulation_reset_protocol']=='libero_fixture_reset_v1'
     wins=record['success_count']
     return f'**{100*wins/150:.2f}%**（{wins}/150）'
 
@@ -61,6 +63,8 @@ def write_matrix(jobs,timestamp,phase,pending,active,errors,*,remote_sync=None,e
             return '测评重试'
         if (task,method) in active:
             return f'测评 {trials(out)}/150'
+        if (out/'evaluation_complete.json').exists():
+            return '旧协议结果已保留，待复测'
         chain=data[task,'dp-t'].get('chain',{})
         if method in METHODS:
             row=data[task,method]
@@ -94,8 +98,9 @@ def write_matrix(jobs,timestamp,phase,pending,active,errors,*,remote_sync=None,e
         lines.append('| '+' | '.join([name,*cells])+' |')
     lines.extend(['','4090-A、B、C、D 依次为服务器 GPU 0、1、2、3。同卡同阶段可并行。每个学生依次训练独立响应头、RenderNet 和动作策略。',
           '', '5090 完成 K4 后接 K1 教师的最新优化器、EMA 和随机状态。若此时 K10 教师已归档，K10 蒸馏提前执行。K1/K10 的渲染权重传回对应 4090，动作策略与下一项蒸馏并行。S3 在教师先完成时留在 A 卡；若 5090 先空出，5090 接续 S3 教师并完成学生。每条 S3 链只运行一次。',
-          '', ('按最新安排，本地已归档模型直接在 5090 测评，优先补齐 K4，再依次测 K1、K10、S3；每批最多并行 4 组。每组固定 50 个初始状态 × 3 个策略种子，已完成结果复用。'
-               if evaluate_ready else 'K4 civi-DP 按本次要求提前在 5090 测评；其余保持训练完成后统一测评，每批最多并行 4 组。每组固定 50 个初始状态 × 3 个策略种子。K4 教师已完成 150 次，沿用原始结果。'),
+          '', ('本地已归档模型在 5090 测评；每批最多并行 4 组，实际任务由队列的 --methods 参数选择。每组 50 个初始状态 × 3 个策略种子，仅复用当前协议的完成结果。'
+               if evaluate_ready else '训练完成后统一测评，每批最多并行 4 组，每组 50 个初始状态 × 3 个策略种子，仅复用当前协议的完成结果。'),
+          '', '当前评测协议为 v2：环境种子 = 130000 + 初始状态编号；三个策略种子复用同一组 50 个场景。旧版固定环境种子的成绩不混入本表。',
           '', '冻结的 ImageNet ViT-B/16 和 DINOv3 视觉编码器直接加载预训练权重。'])
     path=CONTROL/'success_rates.md'
     temporary=path.with_suffix('.tmp')

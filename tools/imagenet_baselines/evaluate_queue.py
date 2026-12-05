@@ -12,7 +12,7 @@ import time
 import traceback
 from zoneinfo import ZoneInfo
 
-from experiment import BASE, CONTROL, ENCODER, METHODS, REMOTE, REPO, TASKS, VERSION, read, run_path, write
+from experiment import BASE, CONTROL, ENCODER, METHODS, REMOTE, REPO, TASKS, VERSION, read, run_path, write, EVALUATION_PROTOCOL, current_evaluation
 from matrix import write_matrix
 from priority import ALL, collect_chains, evaluate_chain, evaluation_running, is_trained, policy_out
 
@@ -88,7 +88,8 @@ def evaluate(task,method):
         result=read(Path(complete['results_path']))
         pairs={(r['initial_state_id'],r['seed']) for r in result['rollouts']}
         assert pairs=={(idx,seed) for idx in range(50) for seed in (130000,130001,130002)}
-        assert complete['simulation_reset_protocol']=='libero_fixture_reset_v1'
+        assert complete['simulation_reset_protocol']==EVALUATION_PROTOCOL
+        assert all(r['env_seed']==130000+r['initial_state_id'] for r in result['rollouts'])
         complete['policy_visual_encoder']=ENCODER
         write(out/'evaluation_complete.json',complete)
     finally:
@@ -105,12 +106,12 @@ def publish(rows,errors,pending,active,complete,*,remote_sync=None,evaluate_read
         out=run_path(LOCAL,task,method)
         trials=wins=0
         state={'trained':'等待测评','training':'训练中','failed':'训练进程异常','encoding_rgb':'提取视觉特征'}[row['state']]
-        if (out/'evaluation_complete.json').exists():
-            done=read(out/'evaluation_complete.json')
+        done=current_evaluation(out)
+        if done is not None:
             trials,wins=done['rollout_count'],done['success_count']
             state='已完成'
             row.update(per_seed=done['per_seed'],results_path=done['results_path'])
-        elif (out/'evaluation').exists():
+        elif (task,method) in active and (out/'evaluation').exists():
             logs=sorted((out/'evaluation').rglob('rollouts.jsonl'),key=lambda p:p.stat().st_mtime)
             if logs:
                 lines=logs[-1].read_text().splitlines()
@@ -143,7 +144,10 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--evaluate-ready',action='store_true',
                         help='Evaluate locally archived models before all training has finished')
+    parser.add_argument('--methods',nargs='+',choices=('teacher',*METHODS,'civi-dp'),
+                        default=('teacher',*METHODS,'civi-dp'),help='Methods to evaluate in this run')
     args=parser.parse_args()
+    selected={key for key in ALL if key[1] in args.methods}
     CONTROL.mkdir(exist_ok=True,parents=True)
     own=(CONTROL/'monitor.lock').open('a')
     fcntl.flock(own,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -174,11 +178,12 @@ def main():
             if not rows:
                 time.sleep(30);continue
             pending=[key for key in ALL if not is_trained(*key)]
-            complete={key for key in ALL if (policy_out(*key)/'evaluation_complete.json').is_file()}
+            complete={key for key in ALL if current_evaluation(policy_out(*key)) is not None}
             publish(rows,errors,pending,active,complete,remote_sync=remote_sync,evaluate_ready=args.evaluate_ready)
-            if len(complete)==len(ALL):
+            if selected <= complete:
                 return
-            ready=ready_evaluations(pending,complete,active,retry,evaluate_ready=args.evaluate_ready)
+            ready=[key for key in ready_evaluations(pending,complete,active,retry,evaluate_ready=args.evaluate_ready)
+                   if key in selected]
             if ready and not owns_gpu:
                 try:
                     fcntl.flock(gpu,fcntl.LOCK_EX|fcntl.LOCK_NB);owns_gpu=True

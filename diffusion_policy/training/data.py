@@ -1,5 +1,6 @@
 """Prepare current-frame RGB and same-partition wrench-response data."""
 import json
+from pathlib import Path
 import numpy as np
 import torch
 from . import response as base
@@ -8,6 +9,13 @@ from diffusion_policy.model.vision.response_renderer import load_model
 
 
 def prepare_cache(teacher, metadata, directory, source_data, teacher_path, raw_rgb=None):
+    reference = directory/'data_reference.json'
+    if reference.exists():
+        paths = json.loads(reference.read_text())
+        data = torch.load(directory/'data_small.pt', weights_only=True, mmap=True)
+        data['rgb'] = torch.load(paths['rgb'], weights_only=True, mmap=True)['rgb']
+        data['z'] = torch.load(paths['z'], weights_only=True, mmap=True)['z']
+        return data
     if (directory/'data.pt').exists():
         return torch.load(directory/'data.pt', weights_only=True, mmap=True)
     info = json.loads((source_data/'ready.json').read_text())
@@ -24,10 +32,22 @@ def prepare_cache(teacher, metadata, directory, source_data, teacher_path, raw_r
     gate = phase.numpy(); episodes = metadata['episode'].numpy()
     for partition in [metadata['train'].numpy(), metadata['val'].numpy()]:
         rows = partition[gate[partition,-1]]; contacts.append(torch.from_numpy(rows))
-        for row in rows:
-            eligible = rows[(episodes[rows] != episodes[row]) & (gate[rows] == gate[row]).all(1)]
-            assert len(eligible), 'No within-partition cross-episode wrench donor'
-            donors[row] = rng.choice(eligible, 3, replace=len(eligible)<3)
+        # Draw from the matching contact pattern, then reject the same episode.
+        # Avoid scanning every candidate for every row on large datasets.
+        if len(rows) < 20000:
+            for row in rows:
+                eligible = rows[(episodes[rows] != episodes[row]) & (gate[rows] == gate[row]).all(1)]
+                assert len(eligible), 'No within-partition cross-episode wrench donor'
+                donors[row] = rng.choice(eligible, 3, replace=len(eligible)<3)
+        else:
+            patterns = gate[rows, 0].astype(np.int8) * 2 + gate[rows, 1].astype(np.int8)
+            for pattern in np.unique(patterns):
+                selected = rows[patterns == pattern]
+                by_episode = {ep: selected[episodes[selected] == ep] for ep in np.unique(episodes[selected])}
+                assert len(by_episode) >= 2, 'No within-partition cross-episode wrench donor'
+                for ep, ep_rows in by_episode.items():
+                    eligible = selected[episodes[selected] != ep]
+                    donors[ep_rows] = rng.choice(eligible, (len(ep_rows), 3), replace=True)
         assert (donors[rows]>=0).all()
         assert np.isin(donors[rows], partition).all()
     begin=metadata['action_start_index']; end=begin+metadata['n_action_steps']
@@ -36,7 +56,14 @@ def prepare_cache(teacher, metadata, directory, source_data, teacher_path, raw_r
         ep=metadata['episode'], donors=torch.from_numpy(donors), train=contacts[0], val=contacts[1],
         train_frames=windows[metadata['train']].unique(), val_frames=windows[metadata['val']].unique())
     assert not set(data['train_frames'].tolist()) & set(data['val_frames'].tolist())
-    save(directory/'data.pt', data)
+    if z.numel() * z.element_size() >= 8 * 1024**3:
+        small = {k: v for k, v in data.items() if k not in ('rgb', 'z')}
+        save(directory/'data_small.pt', small)
+        (directory/'data_reference.json').write_text(json.dumps(dict(
+            rgb=str(Path(raw_rgb or info['raw_rgb_source']).resolve()),
+            z=str((source_data/'raw_features.pt').resolve())), indent=2)+'\n')
+    else:
+        save(directory/'data.pt', data)
     (directory/'data.json').write_text(json.dumps(dict(protocol_id=metadata['protocol_id'],
         teacher=str(teacher_path), training_episode_ids=metadata['training_episode_ids'],
         validation_episode_ids=metadata['validation_episode_ids'], fit_contact_windows=len(contacts[0]),

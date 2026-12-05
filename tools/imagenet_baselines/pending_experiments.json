@@ -1,0 +1,60 @@
+{
+  "updated_date": "2026-12-02",
+  "experiments": [
+    {
+      "id": "k4_dino_dp_independent_response_mask",
+      "status": "pending",
+      "dispatch": "record_only_not_scheduled",
+      "requested_resource": "One idle GPU on the 4090 server after current training jobs",
+      "task": "k4_close_bottom_open_top",
+      "objective": "Retrain the DINO action DP on RGB from the existing independently masked renderer, then evaluate with the matched K4 protocol",
+      "reuse": {
+        "teacher": "libero_ft_model/k4_close_bottom_open_top/fdp/runs/20261130_holdout45_patience20_v1/best_native.ckpt",
+        "response_head": "libero_ft_model/k4_close_bottom_open_top/student_full_patch/runs/20261130_holdout45_independent_mask_v1/response_head.pt",
+        "renderer": "libero_ft_model/k4_close_bottom_open_top/student_full_patch/runs/20261130_holdout45_independent_mask_v1/renderer/best.pt",
+        "rendered_rgb": "Reuse the masked ImageNet student's rendered RGB when available; otherwise regenerate from these fixed weights"
+      },
+      "training": {
+        "trainable_stage": "action_dp",
+        "initialization": "from_scratch",
+        "policy_visual_encoder": "frozen DINOv3 ViT-B/16 patch tokens",
+        "training_episodes": 45,
+        "validation_episodes": 5,
+        "split_seed": 61,
+        "validation_episode_ids": [17, 19, 23, 36, 37],
+        "training_seed": 42,
+        "batch_size": 32,
+        "maximum_optimizer_steps": 200000,
+        "validation_interval": 2000,
+        "patience": 20,
+        "checkpoint_selection": "minimum held-out physical action MSE of EMA policy",
+        "model_config": {"n_emb": 256, "n_head": 4, "n_layer": 8, "n_cond_layers": 1},
+        "horizon": 9,
+        "action_start_index": 1,
+        "n_action_steps": 8
+      },
+      "evaluation": {
+        "after_training": true,
+        "simulation_reset_protocol": "libero_fixture_reset_envseed_per_state_v2",
+        "initial_state_ids": "0..49",
+        "policy_seeds": [130000, 130001, 130002],
+        "env_seed": "130000 + initial_state_id",
+        "rollout_count": 150,
+        "max_steps": 400,
+        "settle_steps": 5,
+        "ddim_steps": 8,
+        "clip_sample": false,
+        "execution_steps": 1,
+        "image_codec": "png",
+        "image_preprocessing": "lerobot_av1"
+      },
+      "comparison": {
+        "unmasked_dino_student": "87.33% (131/150)",
+        "masked_imagenet_student": "77.33% (116/150)",
+        "teacher": "82.67% (124/150)"
+      },
+      "cancelled_alternative": "Do not run the proposed inference-only mask retrofit on the existing DINO DP",
+      "output_requirement": "Use a new run directory and preserve all reference checkpoints and evaluation results"
+    }
+  ]
+}

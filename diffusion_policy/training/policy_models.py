@@ -83,7 +83,8 @@ class TeacherPolicy(nn.Module):
         return self.model(noisy, timesteps, self.context(features, auxiliary))
 
 def make_policy(metadata, method):
-    return TeacherPolicy(metadata) if method == 'teacher' else BaselinePolicy(metadata, 'dp-t')
+    return TeacherPolicy(metadata) if method == 'teacher' else BaselinePolicy(
+        metadata, 'dp-force' if method == 'dp-force' else 'dp-t')
 
 
 def checkpoint_metadata(metadata):
@@ -92,7 +93,7 @@ def checkpoint_metadata(metadata):
         'scheduler_config', 'diffusion_inference_steps', 'action_scale', 'action_offset',
         'wrench_scale', 'wrench_offset', 'wrench_filter', 'wrench_window', 'wrench_history_steps',
         'force_encoder_layers', 'force_encoder_dropout', 'teacher_config', 'normalizer_state',
-        'observation_preprocessing', 'action_dim', 'action_representation', 'action_clip',
+        'observation_preprocessing', 'action_dim', 'action_representation', 'action_clip', 'action_transform',
         'training_episode_ids', 'validation_episode_ids', 'split_seed')
     return dict({key: metadata[key] for key in keys if key in metadata}, code_version=__version__)
 
@@ -105,9 +106,32 @@ def clip_actions(action, metadata):
     return action.clamp(min=low, max=high)
 
 
+class _ChunkedWriter:
+    """Avoid short writes when serializing a tensor larger than Linux's write limit."""
+    def __init__(self, stream):
+        self.stream = stream
+
+    def write(self, data):
+        view = memoryview(data)
+        offset = 0
+        while offset < len(view):
+            written = self.stream.write(view[offset:offset + 64 * 1024 * 1024])
+            if not written:
+                raise OSError('Short write while saving checkpoint')
+            offset += written
+        return offset
+
+    def flush(self):
+        return self.stream.flush()
+
+    def tell(self):
+        return self.stream.tell()
+
+
 def save(path, value):
     temporary = path.with_suffix('.tmp')
-    torch.save(value, temporary)
+    with temporary.open('wb') as stream:
+        torch.save(value, _ChunkedWriter(stream))
     temporary.replace(path)
 
 

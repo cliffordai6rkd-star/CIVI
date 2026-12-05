@@ -1,5 +1,5 @@
 """The four retained methods, their checkpoint locations, and the all-training barrier."""
-from experiment import BASE, ENCODER, MASKED, METHODS, OLD, REMOTE, REPO, TASKS, read, run_path, write
+from experiment import BASE, ENCODER, MASKED, METHODS, OLD, REMOTE, REPO, TASKS, read, run_path, write, EVALUATION_PROTOCOL
 import fcntl
 import os
 import sys
@@ -68,7 +68,7 @@ def evaluate_chain(task,method):
         write(marker,dict(state='running',pid=os.getpid(),started_at=time.time()))
         try:
             result=evaluate(method,out,task,student_root=student)
-            assert result['simulation_reset_protocol']=='libero_fixture_reset_v1' and result['rollout_count']==150
+            assert result['simulation_reset_protocol']==EVALUATION_PROTOCOL and result['rollout_count']==150
             if method=='civi-dp':
                 result['policy_visual_encoder']=read(out/'protocol.json')['policy_visual_encoder']
                 assert result['policy_visual_encoder']==ENCODER

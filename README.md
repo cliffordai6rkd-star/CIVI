@@ -185,12 +185,16 @@ K10、S3 将 `task` 替换为完整任务名，`--gpu` 按空闲卡调整。这�
 
 ## 调度与测评
 
+2026-12-02 新增待做实验：[K4 独立响应掩码版 DINO DP](tools/imagenet_baselines/pending_experiments.json)。待 4090 空卡后，复用已有教师、独立响应头及掩码版 RenderNet，在对应渲染 RGB 上从头训练 DINO 动作 DP，再做同协议 150 回合评测。当前仅记录待办，尚未启动或设置自动调度。
+
 本轮保留四任务的教师、ImageNet DP-T、ImageNet DP-Force 和 civi-DP。DP-T 使用原图 ImageNet patch；DP-Force 使用原图 ImageNet CLS + wrench。调度在 [tools/imagenet_baselines](tools/imagenet_baselines)，日期路径对应当前部署。
 
-按 2026-12-01 的最新安排，本机 5090 直接测评已经归档的模型，优先补齐 K4，再依次测 K1、K10、S3，最多并行 4 组。每组为 50 个初始状态 × 3 个策略随机种子（130000、130001、130002），环境种子固定 130000，DDIM 8 步；已完成的本轮结果复用。远端断联时继续本机测评，并在进度表标明远端训练状态的最后同步时间。
+本机 5090 测评已归档模型，最多并行 4 组。每组为 50 个初始状态 × 3 个策略随机种子（130000、130001、130002），DDIM 8 步。2026-12-01 修正环境随机化：`env_seed` 为基础种子，每回合实际环境种子为 `(env_seed + initial_state_id) % 2**32`，默认 130000–130049；三个策略种子和各方法复用相同的场景。这样静态柜体、笔筒的位置也随初始状态变化，分片及断点恢复不改变场景。协议标识为 `libero_fixture_reset_envseed_per_state_v2`；旧版固定环境种子的结果保留为历史，不能与 v2 混合汇总或断点续测。远端断联时继续本机测评，并在进度表标明远端训练状态的最后同步时间。
 
 ```bash
 python tools/imagenet_baselines/evaluate_queue.py --evaluate-ready
+# 本次先复测四任务的 ImageNet DP-T：
+python tools/imagenet_baselines/evaluate_queue.py --evaluate-ready --methods dp-t
 ```
 
 该队列由 `civi-four-methods-5090.service` 管理，运行中无需重复启动。进度表为 `data/outputs/2026.11.30/imagenet_baselines_holdout45/success_rates.md`。

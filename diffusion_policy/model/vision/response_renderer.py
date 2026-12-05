@@ -5,13 +5,15 @@ from torch import nn
 from torch.nn import functional as F
 
 GRID, VIEWS, LIMIT = 14, 2, 0.08
+RGB_CLIP_ONLY = 'fullpatch_rgb_clip_only'
 
 
 class FullpatchRenderer(nn.Module):
     """Frozen teacher force conditioning and a learned 16x16 RGB residual per patch."""
 
-    def __init__(self, teacher):
+    def __init__(self, teacher, *, bounded_residual=True):
         super().__init__()
+        self.bounded_residual = bounded_residual
         encoder = teacher.obs_encoder
         self.wrench_projection = copy.deepcopy(encoder.wrench_projection)
         self.force_encoder = copy.deepcopy(encoder.force_encoder)
@@ -55,7 +57,11 @@ class FullpatchRenderer(nn.Module):
         q = q + self.cross(self.cross_q(q), self.cross_k(force), force, need_weights=False)[0]
         q = q + self.ffn(q)
         patches = self.delta(q).transpose(1, 2).reshape(-1, 768, 14, 14)
-        residual = F.pixel_shuffle(patches, 16).float().tanh() * LIMIT
+        residual = F.pixel_shuffle(patches, 16).float()
+        if self.bounded_residual:
+            residual = residual.tanh()
+        # In linear mode this scale preserves the initial slope without capping amplitude.
+        residual = residual * LIMIT
         rendered = images.clone()
         rendered[selected] = (images[selected] + residual.reshape_as(images[selected])).clamp(0, 1)
         return rendered
@@ -64,11 +70,11 @@ class FullpatchRenderer(nn.Module):
 def load_model(teacher, path):
     from .independent_response_mask import ResponseMaskedRenderer
     checkpoint = torch.load(path, weights_only=True, map_location='cpu')
-    model = FullpatchRenderer(teacher)
     architecture = checkpoint['architecture']
+    model = FullpatchRenderer(teacher, bounded_residual=architecture != RGB_CLIP_ONLY)
     if architecture == 'fullpatch_independent_response':
         model = ResponseMaskedRenderer(model, spatial_average=checkpoint.get('spatial_average', False))
-    elif architecture != 'fullpatch':
+    elif architecture not in ('fullpatch', RGB_CLIP_ONLY):
         raise ValueError(f'Unsupported renderer architecture {architecture}')
     model.load_state_dict(checkpoint['state'], strict=True)
     return model.to(next(teacher.parameters()).device).eval().requires_grad_(False)

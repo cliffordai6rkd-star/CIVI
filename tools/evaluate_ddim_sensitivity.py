@@ -125,7 +125,7 @@ def launch_evaluation(out, url, ids, seed, repeats, steps):
     config.update(policy_url=url, output_dir=str(out / 'evaluation'),
                   initial_state_ids=ids, num_initial_states=len(ids), start_seed=seed,
                   seeds_per_state=repeats, diffusion_inference_steps=steps,
-                  simulation_reset_protocol='libero_fixture_reset_v1')
+                  simulation_reset_protocol='libero_fixture_reset_envseed_per_state_v2')
     config.pop('resume_from', None)
     config_path = out / 'eval_config.yaml'
     config_path.write_text(yaml.safe_dump(config, sort_keys=False))

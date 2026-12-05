@@ -70,8 +70,8 @@ class HDF5TrajectoryDataset(Dataset):
         if self.n_action_steps < 1:
             raise ValueError('horizon must be at least two')
         self.action_representation = config['action_representation']
-        if self.action_representation not in ('joint_position', 'ee_pose_delta'):
-            raise ValueError('Use explicit joint_position or ee_pose_delta actions; absolute quaternion poses need a dedicated action adapter')
+        if self.action_representation not in ('joint_position', 'ee_pose_delta', 'ee_pose_rpy_absolute'):
+            raise ValueError('Use explicit joint_position, ee_pose_delta, or ee_pose_rpy_absolute actions')
         self.action_clip = config.get('action_clip')
         self.episodes = []
         patterns = config['files'] if isinstance(config['files'], list) else [config['files']]
