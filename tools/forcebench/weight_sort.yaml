@@ -1,4 +1,5 @@
-files: /home/lcy/code/civi/data/forcebench_weight_sort/hdf5/*.h5
+# Resolved from this YAML by read_hdf5_config, independent of the checkout path.
+files: ../../data/forcebench_weight_sort/hdf5/*.h5
 episode_group: /
 cameras:
   side: image

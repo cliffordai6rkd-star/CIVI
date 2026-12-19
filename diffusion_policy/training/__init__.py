@@ -1,1 +1,1 @@
-"""Current LIBERO 45/5 teacher and independent-mask student training."""
+"""Train the CIVI teacher, image-space renderer and downstream diffusion policy."""

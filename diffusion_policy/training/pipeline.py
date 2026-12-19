@@ -1,4 +1,4 @@
-"""CLI for the current 45/5 teacher, independent response mask and ImageNet student."""
+"""Train CIVI from two-camera HDF5 recordings or a prepared LIBERO-FT cache."""
 import argparse
 import fcntl
 import json
@@ -142,11 +142,14 @@ def parse_args(argv=None):
     parser.add_argument('stage', choices=('prepare', 'baseline', 'teacher', 'response-head', 'renderer', 'render-data', 'student', 'all'))
     parser.add_argument('--task', required=True, help='LIBERO alias or a new HDF5 task name')
     parser.add_argument('--dataset-config', type=Path, help='Explicit two-camera HDF5 mapping YAML')
-    parser.add_argument('--data', type=Path, help='Prepared 45/5 metadata, wrench, raw DINO features and ready.json')
+    parser.add_argument('--data', type=Path, help='Cache directory for HDF5 preparation or an existing task cache')
     parser.add_argument('--teacher-out', type=Path)
-    parser.add_argument('--student-out', type=Path)
+    parser.add_argument('--student-out', type=Path,
+                        help='Separate run directory for this renderer and student (required for rgb-clip-only)')
     parser.add_argument('--renderer-mode', choices=('independent-mask', 'rgb-clip-only'),
-                        default='independent-mask')
+                        default='independent-mask',
+                        help='independent-mask: constrained 32-D mode (default), '
+                             'rgb-clip-only: full 256-D mode used for Weight Sort')
     parser.add_argument('--baseline-out', type=Path)
     parser.add_argument('--baseline-method', choices=('dp-t', 'dp-force', 'dino-dp'), default='dp-t')
     parser.add_argument('--student-encoder', choices=('imagenet', 'dino'), default='imagenet')
@@ -154,7 +157,7 @@ def parse_args(argv=None):
     parser.add_argument('--dino', type=Path, default=REPO/'model/model/dinov3-vitb16-pretrain-lvd1689m')
     parser.add_argument('--raw-rgb', type=Path, help='Override ready.json raw_rgb_source after moving hosts')
     parser.add_argument('--gpu', default='0', help='CUDA_VISIBLE_DEVICES on this host')
-    parser.add_argument('--dry-run', action='store_true', help='Print resolved paths and training settings')
+    parser.add_argument('--dry-run', action='store_true', help='Print arguments and paths without opening data, loading weights or starting training')
     parser.add_argument('--max-steps', type=int, default=200000)
     parser.add_argument('--validate-every', type=int, default=2000)
     parser.add_argument('--batch-size', type=int, default=32)

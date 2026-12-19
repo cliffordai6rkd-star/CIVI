@@ -81,3 +81,9 @@ dist/
 .idea/
 .vscode/
 .DS_Store
+
+# Local training runs and private environment settings
+/runs/
+.env
+.env.local
+.pytest_cache/
