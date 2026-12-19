@@ -1,8 +1,8 @@
 # CIVI 训练指南
 
-[论文 v2](https://arxiv.org/html/2612.13510v2) · [中文项目介绍](https://github.com/cliffordai6rkd-star/CIVI/blob/main/documents/README.zh-CN.md) · [代码导航](../README.md#code-map) · [Weight Sort 数据下载与转换](../tools/forcebench/README.md)
+[论文 v2](https://arxiv.org/html/2612.13510v2) · [中文项目介绍](README.zh-CN.md) · [代码导航](training.md#code-map) · [Weight Sort 数据下载与转换](../tools/forcebench/README.md)
 
-本指南面向 `V` 分支，在仓库根目录运行以下 Bash 命令。主入口 `train.py` 负责教师、渲染器和下游 Diffusion Policy 训练。π₀、模拟器和真实机器人部署需要各自的运行环境。
+请在仓库根目录运行以下 Bash 命令。主入口 `train.py` 负责教师、渲染器和下游 Diffusion Policy 训练。π₀、模拟器和真实机器人部署需要各自的运行环境。
 
 ## 选择实验
 
@@ -61,7 +61,7 @@ python train.py all "${args[@]}" --dry-run
 
 ## LIBERO-FT
 
-[仿真回放工具](https://github.com/cliffordai6rkd-star/CIVI/blob/main/documents/LIBERO-FT.md)保存在 `main`。训练仍在 `V` 分支运行。`k4` 等别名只指定任务，数据需自行准备。预构建缓存应包含 `metadata.pt`、`raw_features.pt`、`auxiliary.pt`、`ready.json`。移动缓存后，如 `raw_rgb_source` 失效，使用 `--raw-rgb` 指向新的 RGB 缓存文件。
+[早期仿真回放工具](https://github.com/cliffordai6rkd-star/CIVI/blob/c56ff01b279dca775e8c1877bbb258d12ccad60e/documents/LIBERO-FT.md)保留在历史版本中。`k4` 等别名只指定任务，数据需自行准备。预构建缓存应包含 `metadata.pt`、`raw_features.pt`、`auxiliary.pt`、`ready.json`。移动缓存后，如 `raw_rgb_source` 失效，使用 `--raw-rgb` 指向新的 RGB 缓存文件。
 
 ```bash
 python train.py all --task k4 --data /path/to/k4/cache \

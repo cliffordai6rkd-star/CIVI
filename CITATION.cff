@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use CIVI in your research, please cite the paper below."
+title: "CIVI: Contact-Informed Visuomotor Interface"
+type: software
+repository-code: "https://github.com/cliffordai6rkd-star/CIVI"
+url: "https://arxiv.org/abs/2612.13510"
+authors:
+  - family-names: Liu
+    given-names: Chenxi
+  - family-names: Jia
+    given-names: Haorun
+  - family-names: Yang
+    given-names: Guoshai
+  - family-names: Wang
+    given-names: Feng
+  - family-names: Liu
+    given-names: Chenyu
+preferred-citation:
+  type: article
+  title: "Contact-Informed Visuomotor Interface: Learning Force–Vision Fusion in Image Space for Contact-Rich Manipulation"
+  authors:
+    - family-names: Liu
+      given-names: Chenxi
+    - family-names: Jia
+      given-names: Haorun
+    - family-names: Yang
+      given-names: Guoshai
+    - family-names: Wang
+      given-names: Feng
+    - family-names: Liu
+      given-names: Chenyu
+  year: 2026
+  journal: "arXiv preprint arXiv:2612.13510"
+  doi: "10.48550/arXiv.2612.13510"
+  url: "https://arxiv.org/abs/2612.13510"

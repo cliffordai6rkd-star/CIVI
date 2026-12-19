@@ -3,7 +3,7 @@
 1. 更新代码并确认版本
 
 仓库：https://github.com/cliffordai6rkd-star/CIVI.git
-分支：V
+分支：main
 目标提交：4f79279668f40a826a9e3d977d0b0840e651c4f3
 代码版本：0.3.0
 

@@ -1,28 +1,32 @@
-# CIVI · Training code
+<div align="center">
+
+# CIVI
 
 **Contact-Informed Visuomotor Interface: Learning Force–Vision Fusion in Image Space for Contact-Rich Manipulation**
 
-[Paper](https://arxiv.org/abs/2612.13510) · [Results and citation](https://github.com/cliffordai6rkd-star/CIVI/blob/main/README.md) · [Weight Sort guide](tools/forcebench/README.md) · [中文介绍](https://github.com/cliffordai6rkd-star/CIVI/blob/main/documents/README.zh-CN.md) · [中文训练指南](docs/training.zh-CN.md)
+Chenxi Liu<sup>1,*</sup> · Haorun Jia<sup>2,*</sup> · Guoshai Yang<sup>2</sup> · Feng Wang<sup>2,†</sup> · Chenyu Liu<sup>1,†</sup>
 
-CIVI learns a task-specific RGB renderer from the way an action-trained teacher responds to different loads. The renderer uses live force/torque history at deployment. A downstream policy trains or fine-tunes on the rendered images using its existing visual pathway.
+<sup>1</sup> Northwestern Polytechnical University &nbsp; <sup>2</sup> China University of Geosciences, Wuhan<br>
+<sup>*</sup> Equal contribution &nbsp; <sup>†</sup> Corresponding authors
 
-This is the **`V` branch**. Run all commands from its root. The [default branch](https://github.com/cliffordai6rkd-star/CIVI) contains the benchmark and a different training entry point.
+[**Paper**](https://arxiv.org/abs/2612.13510) · [PDF](https://arxiv.org/pdf/2612.13510v2) · [**Training guide**](docs/training.md) · [Weight Sort](tools/forcebench/README.md) · [中文](docs/README.zh-CN.md) · [BibTeX](#citation)
 
-## Choose a renderer
+</div>
 
-| Experiment | `--renderer-mode` | Supervision | Contact-time edits |
-| --- | --- | --- | --- |
-| [ForceBench Weight Sort](tools/forcebench/README.md) · paper v2, Section 3.2 | `rgb-clip-only` | Full 256-D response, plus 0.1 × absolute context error | Full image, RGB clipped to [0, 1] |
-| [LIBERO-FT](#libero-ft) · earlier implementation | `independent-mask` (default) | 32-D projection, absolute context, pixel loss | Separate response mask and bounded RGB residual |
+Two boxes can look identical and weigh different amounts. **CIVI learns how to encode the load a robot feels into the images its policy sees.** Within a task, a frozen renderer can serve different policies. Each policy trains or fine-tunes on the rendered images with its own visual encoder, architecture and action objective.
 
-Both modes bypass rendering outside contact. In `rgb-clip-only`, 0.08 scales the linear residual before clipping. Only the constrained mode treats 0.08 as a bound on each channel’s residual.
+![Examples from Open Switch, Wipe Board and Peel Cucumber. RGB failures appear above successful CIVI rollouts.](docs/civi/experiment.png)
 
-## Quick start
+*Three xArm tasks, 20 trials per task and policy condition. With CIVI, average success rose from 51.7% to 71.7% for π₀ and from 23.3% to 41.7% for Diffusion Policy (DP). The images show example rollouts from Figure 4.*
 
-With Linux and Python 3.10, inspect the full-context configuration without installing the training dependencies.
+## Get started
+
+Start with the [training guide](docs/training.md) to choose a renderer and set up your environment. The [code map](docs/training.md#code-map) links each stage to its implementation.
+
+Run this configuration check on Linux with Python 3.10. It prints the resolved options without loading weights or data, allocating a GPU, or starting training.
 
 ```bash
-git clone --depth 1 --branch V https://github.com/cliffordai6rkd-star/CIVI.git
+git clone --depth 1 https://github.com/cliffordai6rkd-star/CIVI.git
 cd CIVI
 python train.py all --task forcebench_weight_sort \
   --dataset-config tools/forcebench/weight_sort.yaml \
@@ -31,86 +35,68 @@ python train.py all --task forcebench_weight_sort \
   --renderer-mode rgb-clip-only --dry-run
 ```
 
-`--dry-run` prints arguments and paths. It does not test whether the dataset, pretrained weights or GPU are available.
-
-### Training environment
-
-The [environment](conda_environment.yaml) targets Python 3.10, PyTorch 2.7.1, torchvision 0.22.1 and CUDA 12.8. Create it from the repository root so the editable install can find [setup.py](setup.py).
-
-```bash
-conda env create -f conda_environment.yaml
-conda activate fdp
-python train.py --help
-```
-
-- Use a CUDA GPU for training. Pass `--dino` a local Hugging Face model directory for DINOv3 ViT-B/16 with pretrained weights. The configuration files under `model/` do not include those weights.
-- The ImageNet student uses torchvision ViT-B/16 `IMAGENET1K_V1`. Cache the weights or allow their download on first use.
-- Supply trajectories separately. For a public dataset, start with the [Weight Sort walkthrough](tools/forcebench/README.md). For your own data, use the [two-camera HDF5 example](#custom-hdf5-data).
-- Set explicit cache and output paths. Keep each dataset split, renderer mode and student run in its own directory. Several historical scripts use paths from the original lab machines.
-
-## Custom HDF5 data
-
-Copy [hdf5_two_camera.yaml](diffusion_policy/config/hdf5_two_camera.yaml) and map its fields to your recordings. Relative data paths resolve from the YAML directory.
-
-| Fields | Expected input |
+| Goal | Start here |
 | --- | --- |
-| `files`, `episode_group` | One episode per file at `/`, or a pattern such as `data/demo_*` |
-| `cameras` | Exactly two aligned RGB streams. The loader resizes each view to 224 × 224. |
-| `action_key`, `action_representation` | Synchronized actions with explicit semantics, e.g. `joint_position`, `ee_pose_delta` or `ee_pose_rpy_absolute` |
-| `wrench` | Raw six-axis wrist measurements ordered Fx, Fy, Fz, Tx, Ty, Tz. Use newtons and newton-metres after scaling. |
-| Timing and contact | Increasing source timestamps or an explicit fixed rate. Set the filter, force threshold and debounce for the sensor. |
+| Train the full 256-dimensional renderer and a DP student | [Weight Sort data, setup and training](tools/forcebench/README.md) |
+| Use your own synchronized two-camera recordings | [HDF5 instructions](docs/training.md#custom-hdf5-data) · [YAML template](diffusion_policy/config/hdf5_two_camera.yaml) |
+| Inspect the teacher and student | [Fusion](diffusion_policy/model/vision/force_aware_obs_encoder.py) · [Distillation](diffusion_policy/training/distill.py) · [RenderNet](diffusion_policy/model/vision/response_renderer.py) |
+| Work with LIBERO-FT | [Training from a prepared cache](docs/training.md#libero-ft) · [Archived replay tools](https://github.com/cliffordai6rkd-star/CIVI/blob/c56ff01b279dca775e8c1877bbb258d12ccad60e/documents/LIBERO-FT.md) |
 
-Align the streams before loading. The loader filters each episode causally, computes the contact switch and builds a 20-sample wrench history. Supply unfiltered measurements. A vector of external joint torques cannot be substituted directly for a wrist wrench.
+Training requires separate datasets and pretrained weights. The π₀ and closed-loop evaluation scripts also depend on external environments and local path configuration.
 
-Split by complete episodes. Each split needs matching contact patterns across distinct episodes so that the renderer can pair the observed history with another history without crossing the train/validation boundary.
+## How CIVI works
 
-```bash
-mkdir -p runs/my_task
-cp diffusion_policy/config/hdf5_two_camera.yaml runs/my_task/dataset.yaml
-# Edit runs/my_task/dataset.yaml and set DINO to your local weights directory.
-export DINO=/path/to/dinov3-vitb16-pretrain-lvd1689m
-run="$PWD/runs/my_task"
-args=(--task my_task --dataset-config "$run/dataset.yaml"
-      --data "$run/data" --baseline-out "$run/baseline"
-      --teacher-out "$run/teacher" --student-out "$run/full"
-      --renderer-mode rgb-clip-only --dino "$DINO" --gpu 0)
-python train.py all "${args[@]}" --dry-run
+![CIVI Figure 3. An action-supervised teacher fuses vision and wrench history. RenderNet learns the teacher's paired feature response and supplies RGB to a downstream policy.](docs/civi/method.png)
+
+1. **Learn which visual features respond to force.** Image tokens from a frozen DINOv3 backbone query a history of force and torque measurements through residual cross-attention. An action prediction loss trains the teacher to use the fused representation.
+2. **Distill the change.** Keep the images and contact switches fixed, then substitute a wrench history from another episode. RenderNet learns to match the resulting change in the teacher’s features through a frozen visual encoder. An auxiliary loss anchors the features for the observed history.
+3. **Reuse the renderer.** Freeze RenderNet and train the downstream policy on its RGB output. At deployment the renderer still needs **live contact measurements or estimates**. The policy receives the resulting images through its usual visual input. When the gate is off, the original RGB passes through unchanged.
+
+<details>
+<summary><strong>What do the rendered images look like?</strong></summary>
+
+![Original and rendered side and wrist views on LIBERO-FT K4 and ForceBench Weight Sort.](docs/civi/simulation_rendering.png)
+
+*Figure 5. The earlier LIBERO-FT renderer constrains the spatial extent and amplitude of its edits. The Weight Sort renderer can modify the entire image during contact. Its objective measures feature responses, so the visible changes can be large.*
+
+</details>
+
+## Results
+
+These are the results reported in [arXiv v2, Tables 1–2](https://arxiv.org/html/2612.13510v2#S4). Arrows compare **original RGB → CIVI RGB** under the same task and policy family.
+
+### Simulation
+
+| Policy | LIBERO-FT K4 | LIBERO-FT K10 | ForceBench Weight Sort |
+| --- | ---: | ---: | ---: |
+| ImageNet DP-T | 43.33 → 77.33% | 93.33 → 94.00% | 7.00 → 36.50% |
+| DINOv3 DP | 69.33 → 87.33% | 98.67 → 98.00% | 35.50 → 45.00% |
+| π₀ | 68.00 → 79.33% | 94.67 → 94.00% | 44.50 → **79.00%** |
+
+- **LIBERO-FT** used the earlier constrained renderer, with 50 initial states and three policy sampling seeds per condition. On K10, the final success count changed by only one rollout out of 150 for each policy.
+- **Weight Sort** used the full-context renderer from Section 3.2. The two DP backbones shared rendered data. Evaluation used scenes 300–499 with one policy seed. The RGB and CIVI π₀ LoRA checkpoints had 27,500 and 20,000 updates, respectively.
+
+### Real robot
+
+| Policy | Wipe Board | Peel Cucumber | Open Switch | Mean success |
+| --- | ---: | ---: | ---: | ---: |
+| π₀ | 11 → 14 | 12 → 16 | 8 → 13 | 51.7 → **71.7%** |
+| DP | 4 → 10 | 6 → 9 | 4 → 6 | 23.3 → **41.7%** |
+
+Each task column counts successes out of 20 trials. For each task on the xArm, DP and π₀ shared one frozen renderer. This earlier implementation used external joint torques estimated by NEXT. The current HDF5 training example expects a six-axis wrist wrench.
+
+## Citation
+
+```bibtex
+@misc{liu2026civi,
+  title         = {Contact-Informed Visuomotor Interface: Learning Force-Vision Fusion in Image Space for Contact-Rich Manipulation},
+  author        = {Chenxi Liu and Haorun Jia and Guoshai Yang and Feng Wang and Chenyu Liu},
+  year          = {2026},
+  eprint        = {2612.13510},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2612.13510}
+}
 ```
 
-After checking the paths, run `python train.py all "${args[@]}"` in the same Bash session. With a dataset YAML, `all` prepares the cache, trains an RGB baseline and teacher, fits RenderNet, renders the dataset and trains the DP student. The default constrained mode adds a separate `response-head` stage before `renderer`.
-
-## LIBERO-FT
-
-The aliases `k1`, `k4`, `k10` and `s3` identify prepared tasks. The paper reports K4 and K10. Supply a prepared cache containing `metadata.pt`, `raw_features.pt`, `auxiliary.pt` and `ready.json`. The `raw_rgb_source` recorded in `ready.json` must resolve on your host, or pass `--raw-rgb` explicitly. Raw demonstrations require preprocessing.
-
-```bash
-python train.py all --task k4 --data /path/to/k4/cache \
-  --dino /path/to/dinov3-vitb16-pretrain-lvd1689m \
-  --teacher-out runs/k4/teacher --student-out runs/k4/masked \
-  --renderer-mode independent-mask --gpu 0 --dry-run
-```
-
-Without `--dataset-config`, `all` begins at the teacher stage and skips preparation and baseline training. The reported LIBERO-FT DP runs used 45 training and five validation demonstrations per task. See [the benchmark guide](https://github.com/cliffordai6rkd-star/CIVI/blob/main/documents/LIBERO-FT.md) for replay tools.
-
-## Code map
-
-| Stage | Source |
-| --- | --- |
-| CLI and stage order | [train.py](train.py) · [pipeline.py](diffusion_policy/training/pipeline.py) |
-| Signals and data | [Wrench stream](diffusion_policy/common/wrench_stream.py) · [HDF5 loader](diffusion_policy/dataset/hdf5_dataset.py) · [Cache preparation](diffusion_policy/training/hdf5_data.py) |
-| Action-supervised teacher | [Observation encoder](diffusion_policy/model/vision/force_aware_obs_encoder.py) · [Diffusion policy](diffusion_policy/policy/force_aware_diffusion_transformer_policy.py) |
-| Paired response and renderer | [Response targets](diffusion_policy/training/response.py) · [Distillation loss](diffusion_policy/training/distill.py) · [RenderNet](diffusion_policy/model/vision/response_renderer.py) |
-| Constrained mode only | [Response head training](diffusion_policy/training/response_head.py) · [Mask network](diffusion_policy/model/vision/independent_response_mask.py) |
-| Downstream DP | [Rendered data](diffusion_policy/training/data.py) · [Policy training](diffusion_policy/training/policy.py) |
-| π₀ and simulation | [Weight Sort scripts and external dependencies](tools/forcebench/README.md#other-policies-and-evaluation) |
-
-### Tests
-
-From the training environment, run the following focused checks.
-
-```bash
-python -m pytest -q tests/test_hdf5_mainline.py tests/test_wrench_filter_alignment.py \
-  tests/test_force_aware_diffusion.py tests/test_student_early_stopping.py
-```
-
-The paper’s figures and BibTeX are on the [project overview](https://github.com/cliffordai6rkd-star/CIVI/blob/main/README.md#citation). The training code retains the upstream [license](LICENSE).
+The figures above are reproduced from [Figures 3–5 of CIVI v2](https://arxiv.org/html/2612.13510v2). We thank the authors of [Diffusion Policy](https://github.com/real-stanford/diffusion_policy), [LIBERO-FT](https://github.com/ygtxr1997/LIBERO-FT) and [ForceBench](https://github.com/forcebench-platform/ForceBench). See the [license](LICENSE) for the training code.

@@ -1,8 +1,8 @@
 # ForceBench · Weight Sort
 
-[Training environment](../../README.md#training-environment) · [Paper v2](https://arxiv.org/html/2612.13510v2#S4) · [Dataset configuration](weight_sort.yaml)
+[Training environment](../../docs/training.md#training-environment) · [Paper v2](https://arxiv.org/html/2612.13510v2#S4) · [Dataset configuration](weight_sort.yaml)
 
-Weight Sort asks the robot to lift a box and choose a bin based on its weight. This guide trains the **full 256-D CIVI renderer** and a Diffusion Policy student. Run commands in Bash from the root of the `V` checkout, with the `fdp` environment active.
+Weight Sort asks the robot to lift a box and choose a bin based on its weight. This guide trains the **full 256-D CIVI renderer** and a Diffusion Policy student. Run commands in Bash from the repository root, with the `fdp` environment active.
 
 ## 1. Prepare the demonstrations
 
