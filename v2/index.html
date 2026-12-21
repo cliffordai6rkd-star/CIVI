@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CIVI · Contact-Informed Visuomotor Interface</title>
+  <meta name="description" content="How CIVI encodes force and torque in camera images. Explore real xArm trials, rendered observations and simulation results for Diffusion Policy and π₀.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff">
+  <meta property="og:title" content="CIVI · Contact-Informed Visuomotor Interface">
+  <meta property="og:description" content="Learning force–vision fusion in image space for contact-rich manipulation.">
+  <meta property="og:image" content="https://cliffordai6rkd-star.github.io/CIVI/v2/assets/experiment.png">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/inter-700.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="assets/inter-400.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="assets/dm-mono.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="page.js" defer></script>
+</head>
+<body id="top">
+<svg class="defs" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .8a11.4 11.4 0 0 0-3.6 22.22c.57.1.78-.24.78-.54v-2.13c-3.17.69-3.84-1.35-3.84-1.35-.52-1.32-1.27-1.67-1.27-1.67-1.03-.7.08-.69.08-.69 1.14.08 1.74 1.17 1.74 1.17 1.01 1.75 2.66 1.25 3.31.96.11-.74.4-1.25.73-1.54-2.53-.29-5.19-1.27-5.19-5.64 0-1.25.45-2.27 1.17-3.06-.12-.29-.51-1.45.11-3.02 0 0 .96-.31 3.14 1.17a10.9 10.9 0 0 1 5.71 0c2.18-1.48 3.14-1.17 3.14-1.17.62 1.57.23 2.73.11 3.02.73.79 1.17 1.81 1.17 3.06 0 4.38-2.67 5.34-5.21 5.63.41.36.77 1.05.77 2.12v3.14c0 .3.21.65.78.54A11.4 11.4 0 0 0 12 .8Z"/></symbol>
+  <symbol id="i-paper" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 24 24"><path d="M3 14V7h7v7l-4 5H4l2-5H3Zm11 0V7h7v7l-4 5h-2l2-5h-3Z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v13h2"/></symbol>
+  <symbol id="i-switch" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8 0 4-4-4-4"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 21V4m-7 7 7-7 7 7"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+</svg>
+<a href="#main" class="skip">Skip to paper</a>
+<header class="site">
+  <div class="wrap mast">
+    <a class="brand" href="#top"><img src="assets/mark.svg" width="32" height="32" alt="">CIVI</a>
+    <nav id="nav" aria-label="Page sections">
+      <a href="#overview">Overview</a><a href="#method">Method</a><a href="#experiments">Experiments</a><a href="#results">Results</a><a href="#citation">Citation</a>
+    </nav>
+    <a class="ext" href="https://arxiv.org/abs/2612.13510">arXiv <span>2612.13510</span><svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    <button class="menu" type="button" aria-label="Toggle navigation" aria-controls="nav" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+  </div>
+</header>
+<main id="main">
+  <section class="hero wrap" aria-labelledby="title">
+    <h1 id="title"><span>Contact-Informed</span> Visuomotor Interface</h1>
+    <p class="subtitle">Learning Force–Vision Fusion in Image Space for Contact-Rich Manipulation</p>
+    <ul class="authors">
+      <li>Chenxi Liu<sup>1,*</sup></li><li>Haorun Jia<sup>2,*</sup></li><li>Guoshai Yang<sup>2</sup></li><li>Feng Wang<sup>2,†</sup></li><li>Chenyu Liu<sup>1,†</sup></li>
+    </ul>
+    <p class="affil"><span><sup>1</sup> Northwestern Polytechnical University</span><span><sup>2</sup> China University of Geosciences, Wuhan</span></p>
+    <p class="note"><span>* Equal contribution</span><span>† Corresponding authors</span></p>
+    <div class="actions">
+      <a class="btn primary" href="https://arxiv.org/pdf/2612.13510v2"><svg class="ico" aria-hidden="true"><use href="#i-paper"/></svg>Paper</a>
+      <a class="btn" href="https://github.com/cliffordai6rkd-star/CIVI"><svg class="ico" aria-hidden="true"><use href="#i-github"/></svg>Code</a>
+      <a class="btn" href="#citation"><svg class="ico" aria-hidden="true"><use href="#i-quote"/></svg>BibTeX</a>
+    </div>
+  </section>
+  <figure class="viewer wrap" aria-label="Recorded LIBERO-FT K4 renderer outputs">
+    <div class="visor">
+      <div class="viewer-head">
+        <div class="viewer-title"><i></i>Inside CIVI <span>LIBERO-FT · K4</span></div>
+        <div class="tabs camera" role="group" aria-label="Camera">
+          <button data-cam="side" aria-pressed="true">Side camera</button>
+          <button data-cam="wrist" aria-pressed="false">Wrist camera</button>
+        </div>
+      </div>
+      <div class="strip">
+        <button class="still" data-asset="original" aria-label="Enlarge Original RGB">
+          <span class="shot"><img width="224" height="224" src="assets/k4-side-original.webp" alt="Original RGB from the K4 side camera"><svg class="ico" aria-hidden="true"><use href="#i-zoom"/></svg></span>
+          <span class="label"><em>01</em>Original RGB</span>
+        </button>
+        <button class="still" data-asset="mask" aria-label="Enlarge Response mask">
+          <span class="shot"><img width="224" height="224" src="assets/k4-side-mask.webp" alt="Response mask from the K4 side camera"><svg class="ico" aria-hidden="true"><use href="#i-zoom"/></svg></span>
+          <span class="label"><em>02</em>Response mask</span>
+        </button>
+        <button class="still" data-asset="residual" aria-label="Enlarge RGB residual">
+          <span class="shot"><img width="224" height="224" src="assets/k4-side-residual.webp" alt="RGB residual from the K4 side camera"><svg class="ico" aria-hidden="true"><use href="#i-zoom"/></svg></span>
+          <span class="label"><em>03</em>RGB residual</span>
+        </button>
+        <button class="still" data-asset="rendered" aria-label="Enlarge CIVI RGB">
+          <span class="shot"><img width="224" height="224" src="assets/k4-side-rendered.webp" alt="CIVI RGB from the K4 side camera"><svg class="ico" aria-hidden="true"><use href="#i-zoom"/></svg></span>
+          <span class="label"><em>04</em>CIVI RGB</span>
+        </button>
+      </div>
+    </div>
+    <figcaption>The K4 renderer uses a response mask to localize changes to the image. Switch cameras or select a frame to inspect it.</figcaption>
+  </figure>
+  <section id="overview" class="reading block">
+    <p class="eyebrow">Overview</p>
+    <h2>Can a robot see the weight of a box?</h2>
+    <p class="lead">Two boxes can look identical and weigh different amounts. As the robot lifts one, the forces on its arm reveal the difference. CIVI encodes that information in the images a policy sees.</p>
+    <p>Within each task, different policies can train or fine-tune on images from the same frozen renderer. They keep their usual visual encoders and action objectives. At deployment, <strong>the renderer still needs live force or torque measurements or estimates.</strong> The policy receives the resulting RGB images.</p>
+    <details class="abstract"><summary>Read the abstract</summary><p>Visually similar observations can correspond to different contact states and interaction loads in contact-rich manipulation. We present CIVI, a Contact-Informed Visuomotor Interface that learns to encode force and torque information into RGB observations for reuse across visuomotor policies. An action-supervised teacher fuses wrench histories with visual tokens to learn contact-sensitive representations.</p><p>A student renderer distills these representations into image residuals by matching the teacher’s feature responses to paired wrench histories, with images and contact switches held fixed. The rendered images are supervised through a frozen visual pathway using response alignment and an auxiliary absolute-context loss. Contact gating activates rendering during interaction.</p><p>Within each task, the frozen renderer is shared across downstream policies trained or fine-tuned with their original architectures and action-learning objectives. Experiments on LIBERO-FT, ForceBench, and three real-world tasks evaluate CIVI across visual backbones and policy families. On Weight Sort, CIVI increases π₀ success from 44.5% to 79.0%. On the real-world tasks, CIVI improves average success by 20.0 percentage points for π₀ and 18.3 percentage points for Diffusion Policy.</p></details>
+  </section>
+  <section id="method" class="block wrap ruled">
+    <div class="reading">
+      <p class="eyebrow">Method</p>
+      <h2>How contact changes the image</h2>
+      <p class="lead">Hold the camera image fixed and change the force history. The shift in a teacher’s visual features tells the renderer what to preserve.</p>
+    </div>
+    <figure class="architecture">
+      <a class="expand" href="assets/method.png" data-large="Method overview · Figure 3">
+        <img src="assets/method.png" alt="A contact switch gates force–vision fusion. A teacher supplies paired responses for RenderNet, which produces RGB for a downstream policy." width="1516" height="675" loading="lazy">
+        <span><svg class="ico" aria-hidden="true"><use href="#i-zoom"/></svg> Expand</span>
+      </a>
+    </figure>
+    <div class="steps">
+      <article><h3><span>01</span> Learn from actions</h3><p>Frozen DINOv3 image tokens query a history of forces and torques through gated residual cross-attention. The teacher learns which changes matter for predicting actions.</p></article>
+      <article><h3><span>02</span> Distill the response</h3><p>Replace the force history with one from another episode, keeping the images and contact switches fixed. RenderNet learns RGB changes that reproduce the teacher’s feature response.</p></article>
+      <article><h3><span>03</span> Reuse the renderer</h3><p>Freeze RenderNet for the task. Diffusion Policy and π₀ can learn from the rendered images through their existing visual inputs. Outside contact, the original image passes through unchanged.</p></article>
+    </div>
+  </section>
+  <section class="band">
+   <div class="wrap comparison">
+    <div class="copy">
+      <p class="eyebrow">Image comparison</p>
+      <h2>What the policy sees</h2>
+      <p>Drag the divider to compare the same frame before and after rendering.</p>
+      <div class="tabs" role="group" aria-label="Simulation task">
+        <button data-scene="weight" aria-pressed="true">Weight Sort</button>
+        <button data-scene="k4" aria-pressed="false">LIBERO-FT K4</button>
+      </div>
+      <p class="explain" id="context" aria-live="polite">The Weight Sort renderer can change the entire image during contact. It learns to match the teacher’s feature response, so the colors can change substantially.</p>
+      <a class="source" data-large="Paired observations · Figure 5" href="assets/simulation_rendering.png">Full comparison <svg class="ico" aria-hidden="true"><use href="#i-zoom"/></svg></a>
+    </div>
+    <figure class="compare">
+      <div id="split" class="split" data-scene="weight" data-view="side">
+        <div class="pane before"></div><div class="pane after"></div>
+        <div class="guide"><i><svg class="ico" aria-hidden="true"><use href="#i-switch"/></svg></i></div>
+        <span class="l">RGB</span><span class="r">CIVI</span>
+        <input type="range" min="0" max="100" value="50" aria-label="Original RGB share of the image" aria-valuetext="50% RGB, 50% CIVI">
+      </div>
+      <div class="tabs" role="group" aria-label="Comparison camera">
+        <button data-view="side" aria-pressed="true">Side camera</button>
+        <button data-view="wrist" aria-pressed="false">Wrist camera</button>
+      </div>
+    </figure>
+   </div>
+  </section>
+  <section id="experiments" class="block wrap">
+    <div class="reading">
+      <p class="eyebrow">Real-world experiments</p>
+      <h2>Three xArm tasks</h2>
+      <p class="lead">Toggling a breaker takes a brief push. Wiping and peeling require sustained contact. Explore one failed RGB trial and one successful CIVI trial for each task.</p>
+    </div>
+    <div class="tabs tasks" role="group" aria-label="Real-world task">
+      <button data-task="0" aria-pressed="true">Open Switch</button>
+      <button data-task="1" aria-pressed="false">Wipe Board</button>
+      <button data-task="2" aria-pressed="false">Peel Cucumber</button>
+    </div>
+    <div class="rollouts">
+      <figure class="film">
+        <div class="strip-label"><strong>RGB</strong><span>Failed trial</span></div>
+        <div class="frames" role="img" aria-label="Failed RGB trial, three selected frames"></div>
+        <div class="strip-label"><strong>CIVI</strong><span>Successful trial</span></div>
+        <div class="frames success" role="img" aria-label="Successful CIVI trial, three selected frames"></div>
+        <figcaption>Frames run from left to right. The two rows show different trials. <a class="source" href="assets/experiment.png" data-large="Real-world rollouts · Figure 4">Figure 4 <svg class="ico" aria-hidden="true"><use href="#i-zoom"/></svg></a></figcaption>
+      </figure>
+      <div class="outcome" aria-live="polite">
+        <h3 id="task-name">Open Switch</h3>
+        <p id="goal">The robot must fully toggle the circuit breaker.</p>
+        <div class="key"><span>RGB</span><span>CIVI</span></div>
+        <div id="bars"></div>
+        <p class="fine">Successes in 20 trials per condition.</p>
+      </div>
+    </div>
+  </section>
+  <section class="block wrap ruled" id="results">
+    <div class="reading">
+      <p class="eyebrow">Results</p>
+      <h2>Does the interface transfer across policies?</h2>
+      <p class="lead">On the xArm, all six task–policy pairs improved. For each task, π₀ and Diffusion Policy shared the same frozen renderer.</p>
+    </div>
+    <div class="results-inner">
+      <div class="totals">
+        <div><h3>π₀ <span>Mean success</span></h3><p>51.7% <b>→</b> <strong>71.7%</strong></p><small>+20.0 percentage points</small></div>
+        <div><h3>Diffusion Policy <span>Mean success</span></h3><p>23.3% <b>→</b> <strong>41.7%</strong></p><small>+18.3 percentage points</small></div>
+      </div>
+      <div class="tabs results-tabs" role="group" aria-label="Results table">
+        <button data-set="real" aria-pressed="true">Real world</button>
+        <button data-set="sim" aria-pressed="false">Simulation</button>
+      </div>
+      <div id="real">
+        <div class="scroll" tabindex="0" role="region" aria-label="Real-world results">
+        <table>
+          <caption>Successes in 20 trials per task</caption>
+          <thead><tr><th scope="col">Task</th><th scope="col">π₀</th><th scope="col" class="our">CIVI + π₀</th><th scope="col">DP</th><th scope="col" class="our">CIVI + DP</th><th scope="col">TA-VLA</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Wipe Board</th><td>11</td><td class="our">14</td><td>4</td><td class="our">10</td><td>12</td></tr>
+            <tr><th scope="row">Peel Cucumber</th><td>12</td><td class="our">16</td><td>6</td><td class="our">9</td><td>15</td></tr>
+            <tr><th scope="row">Open Switch</th><td>8</td><td class="our">13</td><td>4</td><td class="our">6</td><td>11</td></tr>
+          </tbody>
+          <tfoot><tr><th scope="row">Mean success</th><td>51.7%</td><td class="our">71.7%</td><td>23.3%</td><td class="our">41.7%</td><td>63.3%</td></tr></tfoot>
+        </table></div>
+        <p class="fine">Table 2 · Each task used 45 demonstrations. The xArm experiments used an earlier renderer with external joint torques estimated by NEXT. Gains use the original trial counts before rounding.</p>
+      </div>
+      <div id="sim" hidden>
+        <div class="scroll" tabindex="0" role="region" aria-label="Simulation results">
+          <table>
+            <caption>Simulation success rates (%)</caption>
+            <thead><tr><th scope="col">Policy</th><th scope="col">LIBERO-FT K4</th><th scope="col">LIBERO-FT K10</th><th scope="col">Weight Sort</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">ImageNet DP-T</th><td>43.33</td><td>93.33</td><td>7.00</td></tr>
+              <tr class="our"><th scope="row">CIVI-DP, ImageNet</th><td>77.33</td><td>94.00</td><td>36.50</td></tr>
+              <tr><th scope="row">DINO DP</th><td>69.33</td><td>98.67</td><td>35.50</td></tr>
+              <tr class="our"><th scope="row">CIVI-DP, DINO</th><td>87.33</td><td>98.00</td><td>45.00</td></tr>
+              <tr><th scope="row">π₀</th><td>68.00</td><td>94.67</td><td>44.50</td></tr>
+              <tr class="our"><th scope="row">CIVI-π₀</th><td>79.33</td><td>94.00</td><td>79.00</td></tr>
+              <tr><th scope="row">ImageNet DP-Force</th><td>72.00</td><td>89.33</td><td>5.00</td></tr>
+              <tr><th scope="row">Contact-aware teacher</th><td>82.67</td><td>97.33</td><td>73.50</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="fine">Table 1 · K4 and K10 used the constrained renderer, 50 initial states and three sampling seeds. On K10 each baseline changed by only one success in 150 rollouts. Weight Sort used 200 scenes and one seed. Its π₀ LoRA checkpoints used 27,500 updates for RGB and 20,000 for CIVI.</p>
+      </div>
+      <a class="source" href="https://arxiv.org/html/2612.13510v2#S4">Experimental setup and analysis <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    </div>
+  </section>
+  <section id="citation" class="band citation">
+    <div class="wrap results-inner">
+      <div class="cite-title"><h2>Citation</h2><button id="copy" class="btn"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy BibTeX</span></button></div>
+      <pre><code id="bib">@misc{liu2026civi,
+  title         = {Contact-Informed Visuomotor Interface: Learning Force-Vision Fusion in Image Space for Contact-Rich Manipulation},
+  author        = {Chenxi Liu and Haorun Jia and Guoshai Yang and Feng Wang and Chenyu Liu},
+  year          = {2026},
+  eprint        = {2612.13510},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2612.13510}
+}</code></pre>
+      <p class="fine">Correspondence &nbsp; <a href="mailto:chenyuliu@nwpu.edu.cn">Chenyu Liu</a> · <a href="mailto:wangfeng@cug.edu.cn">Feng Wang</a></p>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <div><a class="brand" href="#top"><img src="assets/mark.svg" width="32" height="32" alt="">CIVI</a><a class="source" href="#top">Back to top <svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></a></div>
+  <p>Figures and experimental data from <a href="https://arxiv.org/abs/2612.13510v2">CIVI v2</a>. <a href="https://github.com/cliffordai6rkd-star/CIVI/blob/main/docs/training.md">Training guide</a> · <a href="https://github.com/cliffordai6rkd-star/CIVI/blob/main/docs/README.zh-CN.md" lang="zh-CN">中文说明</a></p>
+  <p>Original site credits &nbsp; <a href="https://github.com/eliahuhorwitz/Academic-project-page-template">Academic Project Page Template</a> · <a href="https://nerfies.github.io/">Nerfies</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></p>
+</footer>
+<dialog id="lightbox" aria-labelledby="light-title">
+  <div><strong id="light-title"></strong><button aria-label="Close image" type="button">×</button></div>
+  <img alt="">
+</dialog>
+</body>
+</html>
